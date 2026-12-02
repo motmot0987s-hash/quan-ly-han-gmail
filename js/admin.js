@@ -11,6 +11,8 @@
 
   const state = {
     activeTab: "gmail", // gmail | customers | requests | backup
+    serviceFilter: "all", // all | gmail | zoom | office365
+    pricingService: "gmail", // gmail | zoom | office365
     search: "",
     tierFilter: "all", // all | ctv | retail
     customerFilter: "all",
@@ -124,7 +126,7 @@
   }
 
   function syncPricingInputs() {
-    const p = Store.getPricingConfig();
+    const p = Store.getPricingConfig(state.pricingService);
     [7, 15, 30, 90, 365].forEach((d) => {
       const ctvEl = $("priceCtv" + d);
       const retEl = $("priceRetail" + d);
@@ -207,10 +209,23 @@
     const now = Date.now();
     const all = Store.loadAccounts().map((acc) => ({
       acc,
+      svc: Store.normalizeServiceKey(acc.service),
       status: Store.computeStatus(acc, now),
     }));
 
-    const byCustomer = all.filter(({ acc }) => {
+    const svcCounts = { all: all.length, gmail: 0, zoom: 0, office365: 0 };
+    all.forEach(({ svc }) => {
+      svcCounts[svc] = (svcCounts[svc] || 0) + 1;
+    });
+    document.querySelectorAll("#adminServiceTabs [data-svc-count]").forEach((el) => {
+      const k = el.getAttribute("data-svc-count");
+      el.textContent = String(svcCounts[k] || 0);
+    });
+
+    const byCustomer = all.filter(({ acc, svc }) => {
+      if (state.serviceFilter !== "all" && svc !== state.serviceFilter) {
+        return false;
+      }
       if (state.tierFilter !== "all" && Store.getAccountTier(acc) !== state.tierFilter) {
         return false;
       }
@@ -269,9 +284,10 @@
     const hmsClass = status.tier === "expired" ? "clock-hms expired" : "clock-hms";
     const orderDisplay = acc.orderCode ? escapeHtml(acc.orderCode) : "—";
     const customerDisplay = escapeHtml(acc.customerName || "Khách lẻ");
+    const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
-    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice);
+    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice, svc.key);
     const noteText = acc.note ? escapeHtml(acc.note) : "Chưa có ghi chú — bấm để thêm";
     const noteClass = acc.note ? "note-box" : "note-box is-empty";
     const internalHtml = acc.internalNote
@@ -282,14 +298,15 @@
       <article class="account-card status-${status.tier}" data-id="${escapeHtml(acc.id)}">
         <div class="card-head">
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span class="card-micro-label">${customerDisplay}</span>
+            <span class="service-badge svc-${svc.key}">${svc.badge}</span>
             <span class="tier-badge tier-${tier}">${tierText}</span>
+            <span class="card-micro-label">${customerDisplay}</span>
           </div>
           <div class="card-head-right">
             <span class="status-badge badge-${status.tier}" data-role="badge">${status.badgeText}</span>
             <div class="icon-actions">
-              <button type="button" class="icon-btn edit" data-action="edit" data-id="${escapeHtml(acc.id)}" title="Sửa Gmail & Ghi chú">✎</button>
-              <button type="button" class="icon-btn del" data-action="delete" data-id="${escapeHtml(acc.id)}" title="Xóa Gmail">&times;</button>
+              <button type="button" class="icon-btn edit" data-action="edit" data-id="${escapeHtml(acc.id)}" title="Sửa tài khoản &amp; Ghi chú">✎</button>
+              <button type="button" class="icon-btn del" data-action="delete" data-id="${escapeHtml(acc.id)}" title="Xóa tài khoản">&times;</button>
             </div>
           </div>
         </div>
@@ -393,7 +410,12 @@
         const p = escapeHtml(c.password || "123456");
         const cTier = c.tier === "ctv" ? "ctv" : "retail";
         const cTierText = cTier === "ctv" ? "CTV (Giá đại lý)" : "Khách lẻ";
-        const cPrice30 = Store.computePriceForDays(cTier, 30);
+        const cPrice30 = Store.computePriceForDays(cTier, 30, 0, "gmail");
+        const svcBreak = { gmail: 0, zoom: 0, office365: 0 };
+        owned.forEach((a) => {
+          const k = Store.normalizeServiceKey(a.service);
+          svcBreak[k] = (svcBreak[k] || 0) + 1;
+        });
 
         return `
           <article class="customer-card" data-cust-id="${escapeHtml(c.id)}">
@@ -405,7 +427,7 @@
                 </div>
                 <div class="customer-contact">${escapeHtml(c.channel || "Zalo")}${
                   c.contact ? " · " + escapeHtml(c.contact) : ""
-                } · <span class="price-tag">${Store.formatVnd(cPrice30)}/30n</span></div>
+                }</div>
               </div>
               <div class="icon-actions">
                 <button type="button" class="icon-btn" data-cust-action="edit" data-id="${escapeHtml(c.id)}" title="Sửa nhánh & mật khẩu">✎</button>
@@ -419,11 +441,14 @@
             </div>
 
             <div class="customer-stats">
-              <span class="status-badge badge-safe">${owned.length} Gmail</span>
+              ${svcBreak.gmail > 0 ? `<span class="service-badge svc-gmail">${svcBreak.gmail} Gmail</span>` : ""}
+              ${svcBreak.zoom > 0 ? `<span class="service-badge svc-zoom">${svcBreak.zoom} Zoom</span>` : ""}
+              ${svcBreak.office365 > 0 ? `<span class="service-badge svc-office365">${svcBreak.office365} Office 365</span>` : ""}
+              ${owned.length === 0 ? '<span class="status-badge">0 tài khoản</span>' : ""}
               ${
                 urgent > 0
                   ? `<span class="status-badge badge-soon">${urgent} sắp/cần gia hạn</span>`
-                  : `<span class="status-badge">Ổn định</span>`
+                  : ""
               }
             </div>
 
@@ -432,8 +457,8 @@
             </div>
 
             <div class="customer-actions">
-              <button type="button" class="btn btn-sm btn-outline" data-cust-action="view-gmails" data-name="${escapeHtml(c.name)}">Xem Gmail (${owned.length})</button>
-              <button type="button" class="btn btn-sm btn-primary" data-cust-action="add-gmail" data-name="${escapeHtml(c.name)}">+ Gán Gmail</button>
+              <button type="button" class="btn btn-sm btn-outline" data-cust-action="view-gmails" data-name="${escapeHtml(c.name)}">Xem TK (${owned.length})</button>
+              <button type="button" class="btn btn-sm btn-primary" data-cust-action="add-gmail" data-name="${escapeHtml(c.name)}">+ Gán TK</button>
               ${
                 Store.normalizeZaloUrl(c.contact)
                   ? `<button type="button" class="btn btn-sm btn-zalo-soft" data-cust-action="zalo-chat" data-id="${escapeHtml(c.id)}">Nhắn Zalo</button>`
@@ -473,11 +498,12 @@
     listEl.innerHTML = filtered
       .map((req) => {
         const st = labels[req.status] || labels.pending;
+        const rSvc = Store.getServiceMeta(req.service);
         const rTier = req.tier === "ctv" ? "ctv" : "retail";
         const rPrice =
           Number(req.estimatedPrice) > 0
             ? req.estimatedPrice
-            : Store.computePriceForDays(rTier, req.requestedDays);
+            : Store.computePriceForDays(rTier, req.requestedDays, 0, rSvc.key);
         const buttons =
           req.status === "pending"
             ? `
@@ -490,6 +516,7 @@
           <div class="request-row status-${escapeHtml(req.status)}">
             <div class="request-info">
               <div class="request-title">
+                <span class="service-badge svc-${rSvc.key}">${rSvc.badge}</span>
                 <strong>${escapeHtml(req.email)}</strong>
                 <span class="status-badge ${st.cls}">+${req.requestedDays} ngày</span>
                 <span class="tier-badge tier-${rTier}">${rTier === "ctv" ? "CTV" : "Khách lẻ"} · ${Store.formatVnd(rPrice)}</span>
@@ -573,9 +600,10 @@
   }
 
   function openAddGmailModal(presetCustomerName) {
-    $("accountModalTitle").textContent = "Thêm tài khoản Gmail mới";
+    $("accountModalTitle").textContent = "Thêm tài khoản mới";
     $("btnSaveAccount").textContent = "Thêm tài khoản";
     $("fieldId").value = "";
+    $("fieldService").value = state.serviceFilter !== "all" ? state.serviceFilter : "gmail";
     $("fieldEmail").value = "";
     $("fieldCustomer").value = presetCustomerName || "";
     $("fieldDays").value = "30";
@@ -595,9 +623,10 @@
     if (!acc) return;
 
     const days = Math.max(0, Math.ceil((acc.expiresAt - Date.now()) / Store.DAY_MS));
-    $("accountModalTitle").textContent = "Chỉnh sửa Gmail & Ghi chú";
+    $("accountModalTitle").textContent = "Chỉnh sửa tài khoản & Ghi chú";
     $("btnSaveAccount").textContent = "Lưu thay đổi";
     $("fieldId").value = acc.id;
+    $("fieldService").value = Store.normalizeServiceKey(acc.service);
     $("fieldEmail").value = acc.email;
     $("fieldCustomer").value = acc.customerName || "";
     $("fieldDays").value = String(days);
@@ -667,7 +696,7 @@
     setTimeout(() => $("custName").focus(), 40);
   }
 
-  function parseBulkLines(text, fallbackDays, fallbackCustomer) {
+  function parseBulkLines(text, fallbackDays, fallbackCustomer, fallbackService) {
     return String(text || "")
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -681,7 +710,14 @@
         const customerName = parts[2] || fallbackCustomer || "Khách lẻ";
         const orderCode = parts[3] || "";
         const note = parts.slice(4).join(" - ") || "";
-        acc.push({ email, days, customerName, orderCode, note });
+        acc.push({
+          service: Store.normalizeServiceKey(fallbackService),
+          email,
+          days,
+          customerName,
+          orderCode,
+          note,
+        });
         return acc;
       }, []);
   }
@@ -690,12 +726,13 @@
     const items = parseBulkLines(
       $("bulkText").value,
       Math.max(1, Number($("bulkDefaultDays").value) || 30),
-      $("bulkDefaultCustomer").value.trim()
+      $("bulkDefaultCustomer").value.trim(),
+      $("bulkDefaultService").value
     );
     $("bulkSummary").textContent =
       items.length > 0
         ? `Nhận diện ${items.length} tài khoản hợp lệ sẵn sàng thêm.`
-        : "Chưa có dòng Gmail hợp lệ nào.";
+        : "Chưa có dòng tài khoản hợp lệ nào.";
   }
 
   function switchTab(tabName) {
@@ -724,7 +761,8 @@
   function exportCsv() {
     const rows = Store.loadAccounts();
     const header = [
-      "Email",
+      "Dich vu",
+      "Tai khoan",
       "Nhanh khach hang",
       "Trang thai",
       "Ngay con lai",
@@ -737,7 +775,9 @@
     const lines = [header.join(",")].concat(
       rows.map((acc) => {
         const st = Store.computeStatus(acc, now);
+        const svc = Store.getServiceMeta(acc.service);
         return [
+          svc.label,
           acc.email,
           acc.customerName || "Khách lẻ",
           st.badgeText,
@@ -797,6 +837,16 @@
     // Tabs
     document.querySelectorAll(".admin-tab").forEach((tab) => {
       tab.addEventListener("click", () => switchTab(tab.getAttribute("data-tab")));
+    });
+
+    // Service branch tabs in Admin Tab 1
+    document.querySelectorAll("#adminServiceTabs .service-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#adminServiceTabs .service-tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.serviceFilter = btn.getAttribute("data-service");
+        renderGmailTab();
+      });
     });
 
     // Gmail filters
@@ -977,6 +1027,7 @@
       e.preventDefault();
       const id = $("fieldId").value;
       const payload = {
+        service: $("fieldService").value,
         email: $("fieldEmail").value.trim(),
         customerName: $("fieldCustomer").value.trim() || "Khách lẻ",
         expiresAt: new Date($("fieldExpiresAt").value).getTime(),
@@ -1068,21 +1119,23 @@
     $("bulkText").addEventListener("input", updateBulkPreview);
     $("bulkDefaultDays").addEventListener("input", updateBulkPreview);
     $("bulkDefaultCustomer").addEventListener("input", updateBulkPreview);
+    $("bulkDefaultService").addEventListener("change", updateBulkPreview);
     $("bulkForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const items = parseBulkLines(
         $("bulkText").value,
         Math.max(1, Number($("bulkDefaultDays").value) || 30),
-        $("bulkDefaultCustomer").value.trim()
+        $("bulkDefaultCustomer").value.trim(),
+        $("bulkDefaultService").value
       );
       if (items.length === 0) {
-        showToast("Chưa có dòng Gmail hợp lệ nào.", "error");
+        showToast("Chưa có dòng tài khoản hợp lệ nào.", "error");
         return;
       }
       Store.bulkAddAccounts(items);
       closeModal("bulkModal");
       renderAll();
-      showToast(`Đã thêm ${items.length} tài khoản Gmail!`, "success");
+      showToast(`Đã thêm ${items.length} tài khoản!`, "success");
     });
 
     // Admin Credentials Form
@@ -1104,7 +1157,16 @@
       }
     });
 
-    // Pricing Config Form (CTV vs Retail)
+    // Pricing Service Sub-Tabs + Config Form (CTV vs Retail per Service)
+    document.querySelectorAll("#pricingServiceTabs .pricing-svc-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#pricingServiceTabs .pricing-svc-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.pricingService = btn.getAttribute("data-pricing-svc");
+        syncPricingInputs();
+      });
+    });
+
     $("pricingConfigForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const ctv = {};
@@ -1113,9 +1175,9 @@
         ctv[d] = Number($("priceCtv" + d).value) || 0;
         retail[d] = Number($("priceRetail" + d).value) || 0;
       });
-      Store.savePricingConfig({ ctv, retail });
+      Store.savePricingConfig(state.pricingService, { ctv, retail });
       renderAll();
-      showToast("Đã lưu bảng giá CTV & Khách lẻ!", "success");
+      showToast(`Đã lưu bảng giá ${Store.getServiceMeta(state.pricingService).label} (CTV & Khách lẻ)!`, "success");
     });
 
     // Zalo & Shop Contact Config Form
@@ -1199,8 +1261,9 @@
     const fallbackZalo = Store.getContactConfig().zaloUrl;
     const targetUrl = custZalo || fallbackZalo;
 
+    const svc = Store.getServiceMeta(acc.service);
     const msg =
-      `Chào ${acc.customerName || "bạn"}, tài khoản Gmail ${acc.email}` +
+      `Chào ${acc.customerName || "bạn"}, tài khoản ${svc.label} ${acc.email}` +
       (acc.orderCode ? ` (đơn ${acc.orderCode})` : "") +
       ` có hạn đến ${formatDateTime(acc.expiresAt)}. Bạn có muốn gia hạn thêm không ạ?`;
 

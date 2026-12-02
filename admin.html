@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4.0.2" />
+  <link rel="stylesheet" href="css/style.css?v=5.0.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -98,7 +98,7 @@
     <!-- Admin Tabs -->
     <nav class="admin-tabs" aria-label="Phân khu quản trị">
       <button type="button" class="admin-tab active" data-tab="gmail">
-        Tất cả Gmail &amp; Check <span class="tab-badge" id="tabBadgeGmail">0</span>
+        Tài khoản &amp; Check <span class="tab-badge" id="tabBadgeGmail">0</span>
       </button>
       <button type="button" class="admin-tab" data-tab="customers">
         Phân nhánh Khách hàng <span class="tab-badge" id="tabBadgeCustomers">0</span>
@@ -111,14 +111,21 @@
       </button>
     </nav>
 
-    <!-- TAB 1: Full Gmail Check & Edit -->
+    <!-- TAB 1: Full Multi-Service Account Check & Edit -->
     <section id="tabPanelGmail">
+      <div class="service-tabs-row" id="adminServiceTabs" role="tablist" aria-label="Phân nhánh dịch vụ">
+        <button type="button" class="service-tab-btn active" data-service="all">Tất cả dịch vụ <span class="tab-badge" data-svc-count="all">0</span></button>
+        <button type="button" class="service-tab-btn" data-service="gmail">Gmail <span class="tab-badge" data-svc-count="gmail">0</span></button>
+        <button type="button" class="service-tab-btn" data-service="zoom">Zoom <span class="tab-badge" data-svc-count="zoom">0</span></button>
+        <button type="button" class="service-tab-btn" data-service="office365">Office 365 <span class="tab-badge" data-svc-count="office365">0</span></button>
+      </div>
+
       <div class="toolbar">
         <div class="toolbar-top">
           <div class="toolbar-title-group">
             <div class="toolbar-title">
               <span class="mono-prefix">&gt;_</span>
-              <span>KIỂM TRA &amp; QUẢN LÝ TẤT CẢ GMAIL</span>
+              <span>KIỂM TRA &amp; QUẢN LÝ TÀI KHOẢN (GMAIL · ZOOM · OFFICE 365)</span>
             </div>
             <span class="toolbar-count" id="visibleCount">0 tài khoản đang hiển thị</span>
           </div>
@@ -243,8 +250,13 @@
           <div class="panel-card">
             <h3>Bảng Giá Phân Luồng (CTV &amp; Khách lẻ)</h3>
             <p class="hint-text" style="margin-bottom:10px;">
-              Đặt giá riêng cho <strong>CTV (giá sỉ)</strong> thấp hơn <strong>Khách lẻ</strong>. Khi khách mở đúng nhánh của mình sẽ chỉ thấy bảng giá tương ứng.
+              Chọn nhánh dịch vụ (<strong>Gmail / Zoom / Office 365</strong>) để cài bảng giá riêng cho <strong>CTV</strong> và <strong>Khách lẻ</strong>.
             </p>
+            <div class="pricing-svc-tabs" id="pricingServiceTabs" role="tablist">
+              <button type="button" class="pricing-svc-btn active" data-pricing-svc="gmail">Gmail</button>
+              <button type="button" class="pricing-svc-btn" data-pricing-svc="zoom">Zoom</button>
+              <button type="button" class="pricing-svc-btn" data-pricing-svc="office365">Office 365</button>
+            </div>
             <form id="pricingConfigForm">
               <table class="pricing-table">
                 <thead>
@@ -369,13 +381,21 @@
         <input type="hidden" id="fieldId" />
         <div class="form-grid">
           <div class="form-group">
-            <label for="fieldEmail">Địa chỉ Email sử dụng <span class="req">*</span></label>
-            <input type="email" id="fieldEmail" placeholder="vd: nguyenvana@gmail.com" required />
+            <label for="fieldService">Nhánh dịch vụ <span class="req">*</span></label>
+            <select id="fieldService">
+              <option value="gmail">Gmail</option>
+              <option value="zoom">Zoom</option>
+              <option value="office365">Office 365</option>
+            </select>
           </div>
           <div class="form-group">
             <label for="fieldCustomer">Phân vào nhánh Khách hàng</label>
             <input type="text" id="fieldCustomer" list="customersDatalist" placeholder="vd: Nguyễn Văn A, CTV Mẫu 01..." />
             <datalist id="customersDatalist"></datalist>
+          </div>
+          <div class="form-group form-span-2">
+            <label for="fieldEmail">Email / Tài khoản đăng nhập <span class="req">*</span></label>
+            <input type="text" id="fieldEmail" placeholder="vd: nguyenvana@gmail.com hoặc zoom.khach@meeting.vn" required />
           </div>
 
           <div class="form-group">
@@ -557,20 +577,28 @@
       <form id="bulkForm">
         <div class="form-grid">
           <div class="form-group">
+            <label for="bulkDefaultService">Dịch vụ mặc định</label>
+            <select id="bulkDefaultService">
+              <option value="gmail">Gmail</option>
+              <option value="zoom">Zoom</option>
+              <option value="office365">Office 365</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label for="bulkDefaultDays">Số ngày mặc định</label>
             <input type="number" id="bulkDefaultDays" min="1" max="3650" value="30" />
           </div>
-          <div class="form-group">
+          <div class="form-group form-span-2">
             <label for="bulkDefaultCustomer">Nhánh khách mặc định</label>
             <input type="text" id="bulkDefaultCustomer" list="customersDatalist" placeholder="vd: Khách lẻ" />
           </div>
         </div>
         <div class="form-group">
-          <label for="bulkText">Dán danh sách (mỗi dòng 1 Gmail)</label>
+          <label for="bulkText">Dán danh sách (mỗi dòng 1 tài khoản)</label>
           <textarea
             id="bulkText"
             rows="7"
-            placeholder="email | số ngày | nhánh khách | mã đơn | ghi chú&#10;vd: nguyenvana@gmail.com | 30 | Nguyễn Văn A | #100101 | Gói tháng 30 ngày"
+            placeholder="email/tài khoản | số ngày | nhánh khách | mã đơn | ghi chú&#10;vd: zoom.pro01@meeting.vn | 30 | Nguyễn Văn A | #ZM1001 | Zoom Pro"
           ></textarea>
           <small class="hint-text">Hỗ trợ phân cách bằng <code>|</code> hoặc <code>;</code>.</small>
         </div>
@@ -585,7 +613,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=4.0.2"></script>
-  <script src="js/admin.js?v=4.0.2"></script>
+  <script src="js/store.js?v=5.0.0"></script>
+  <script src="js/admin.js?v=5.0.0"></script>
 </body>
 </html>

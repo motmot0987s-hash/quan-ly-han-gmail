@@ -1888,3 +1888,120 @@ body {
   align-items: center;
   margin-bottom: 10px;
 }
+
+/* === Multi-Service Branch Tabs & Badges (Gmail | Zoom | Office 365) === */
+.service-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.service-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.service-tab-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.service-tab-btn.active[data-service="all"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+
+.service-tab-btn.active[data-service="gmail"] {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+}
+
+.service-tab-btn.active[data-service="zoom"] {
+  background: #2d8cff;
+  border-color: #2d8cff;
+  color: #fff;
+}
+
+.service-tab-btn.active[data-service="office365"] {
+  background: #d83b01;
+  border-color: #d83b01;
+  color: #fff;
+}
+
+.service-tab-btn.active .tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.service-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.svc-gmail {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.svc-zoom {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.svc-office365 {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.pricing-svc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+
+.pricing-svc-btn {
+  border: none;
+  background: transparent;
+  padding: 7px 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.pricing-svc-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}

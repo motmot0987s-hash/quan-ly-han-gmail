@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thời Hạn Tài Khoản Gmail — Tra Cứu &amp; Phân Nhánh Khách Hàng</title>
+  <title>Thời Hạn Tài Khoản — Gmail, Zoom &amp; Office 365</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4.0.3" />
+  <link rel="stylesheet" href="css/style.css?v=5.0.0" />
 </head>
 <body>
-  <!-- Customer Gate (Branch Login OR Exact Gmail Check) -->
+  <!-- Customer Gate (Branch Login OR Exact Account Check) -->
   <section class="gate-wrapper" id="customerGateView">
     <div class="portal-topbar">
       <div class="portal-brand">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>THỜI HẠN TÀI KHOẢN GMAIL</span>
+        <span>THỜI HẠN TÀI KHOẢN · GMAIL / ZOOM / OFFICE 365</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <a href="https://zalo.me/0396891837" target="_blank" rel="noopener" id="zaloTopBtn" class="btn btn-zalo-soft btn-link-external">Nhắn Zalo hỗ trợ</a>
@@ -26,9 +26,9 @@
     <div class="gate-center">
       <div class="gate-card">
         <div class="brand-badge">CỔNG KHÁCH HÀNG PHÂN NHÁNH</div>
-        <h1>Kiểm tra thời hạn Gmail</h1>
+        <h1>Kiểm tra thời hạn tài khoản</h1>
         <p class="gate-sub">
-          Mỗi khách hàng chỉ xem được đúng các Gmail thuộc nhánh của mình hoặc tra cứu theo từng Gmail riêng lẻ.
+          Đồng bộ theo dõi Gmail, Zoom và Office 365. Mỗi khách hàng chỉ xem được đúng nhánh hoặc tài khoản riêng của mình.
         </p>
 
         <div class="gate-mode-tabs" role="tablist">
@@ -36,7 +36,7 @@
             Đăng nhập Nhánh Khách
           </button>
           <button type="button" class="gate-mode-btn" data-gate-mode="email">
-            Check nhanh theo Gmail
+            Check nhanh Tài khoản
           </button>
         </div>
 
@@ -45,7 +45,7 @@
         <!-- Mode A: Customer Branch Login -->
         <form id="branchLoginForm">
           <div class="form-group">
-            <label for="custLoginUser">Tài khoản nhánh (hoặc Gmail của bạn)</label>
+            <label for="custLoginUser">Tài khoản nhánh (hoặc Email tài khoản)</label>
             <input type="text" id="custLoginUser" placeholder="vd: nguyenvana hoặc ctvmau01" required autocomplete="username" />
           </div>
           <div class="form-group">
@@ -53,19 +53,19 @@
             <input type="password" id="custLoginPass" placeholder="••••••" required autocomplete="current-password" />
           </div>
           <button type="submit" class="btn btn-primary" style="width:100%;">
-            Xem danh sách Gmail của tôi
+            Xem danh sách tài khoản của tôi
           </button>
         </form>
 
-        <!-- Mode B: Exact Gmail Check -->
+        <!-- Mode B: Exact Account Check -->
         <form id="emailCheckForm" class="hidden">
           <div class="form-group">
-            <label for="checkExactEmail">Nhập chính xác địa chỉ Gmail cần kiểm tra</label>
-            <input type="email" id="checkExactEmail" placeholder="vd: nguyenvana@gmail.com" required />
-            <small class="hint-text">Chỉ hiển thị đúng Gmail bạn nhập để bảo mật thông tin khách khác.</small>
+            <label for="checkExactEmail">Nhập chính xác Email / Tài khoản cần kiểm tra</label>
+            <input type="text" id="checkExactEmail" placeholder="vd: nguyenvana@gmail.com hoặc zoom..." required />
+            <small class="hint-text">Hỗ trợ tra cứu Gmail, Zoom hoặc Office 365 — chỉ hiện đúng tài khoản bạn nhập.</small>
           </div>
           <button type="submit" class="btn btn-accent" style="width:100%;">
-            Kiểm tra thời hạn Gmail này
+            Kiểm tra thời hạn tài khoản này
           </button>
         </form>
 
@@ -96,7 +96,7 @@
           </div>
           <div class="kpi-strip">
             <div class="kpi-chip kpi-total">
-              <span class="kpi-label">Gmail</span>
+              <span class="kpi-label">Tài khoản</span>
               <strong class="kpi-val" id="kpiTotal">0</strong>
             </div>
             <div class="kpi-chip kpi-urgent">
@@ -115,13 +115,21 @@
       </div>
     </header>
 
+    <!-- Service Branches Tabs -->
+    <div class="service-tabs-row" id="custServiceTabs" role="tablist" aria-label="Nhánh dịch vụ">
+      <button type="button" class="service-tab-btn active" data-service="all">Tất cả dịch vụ <span class="tab-badge" data-svc-count="all">0</span></button>
+      <button type="button" class="service-tab-btn" data-service="gmail">Gmail <span class="tab-badge" data-svc-count="gmail">0</span></button>
+      <button type="button" class="service-tab-btn" data-service="zoom">Zoom <span class="tab-badge" data-svc-count="zoom">0</span></button>
+      <button type="button" class="service-tab-btn" data-service="office365">Office 365 <span class="tab-badge" data-svc-count="office365">0</span></button>
+    </div>
+
     <!-- Toolbar -->
     <section class="toolbar" aria-label="Tìm kiếm và lọc tài khoản">
       <div class="toolbar-top">
         <div class="toolbar-title-group">
           <div class="toolbar-title">
             <span class="mono-prefix">&gt;_</span>
-            <span>DANH SÁCH GMAIL THUỘC NHÁNH CỦA BẠN</span>
+            <span>DANH SÁCH TÀI KHOẢN THUỘC NHÁNH CỦA BẠN</span>
           </div>
           <span class="toolbar-count" id="visibleCount">0 tài khoản đang hiển thị</span>
         </div>
@@ -132,7 +140,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="searchInput" placeholder="Tìm trong các Gmail của bạn..." autocomplete="off" />
+            <input type="text" id="searchInput" placeholder="Tìm email, tài khoản Zoom/Office 365, mã đơn..." autocomplete="off" />
             <button type="button" class="search-clear hidden" id="btnClearSearch" title="Xóa từ khóa">&times;</button>
           </div>
 
@@ -244,7 +252,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=4.0.3"></script>
-  <script src="js/app.js?v=4.0.3"></script>
+  <script src="js/store.js?v=5.0.0"></script>
+  <script src="js/app.js?v=5.0.0"></script>
 </body>
 </html>

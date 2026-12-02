@@ -10,12 +10,31 @@
   const CUSTOMERS_KEY = "gmail_expiry_tracker_customers_v2";
   const REQUESTS_KEY = "gmail_expiry_tracker_requests_v2";
   const HISTORY_KEY = "gmail_expiry_tracker_history_v1";
-  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v5";
+  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v6";
   const ADMIN_CONFIG_KEY = "gmail_expiry_tracker_admin_cfg_v3";
   const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
   const CONTACT_CONFIG_KEY = "gmail_expiry_tracker_contact_v3";
-  const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v4";
+  const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v6";
+
+  const SERVICES = {
+    gmail: { key: "gmail", label: "Gmail", badge: "GMAIL", accountLabel: "TÀI KHOẢN GMAIL" },
+    zoom: { key: "zoom", label: "Zoom", badge: "ZOOM", accountLabel: "TÀI KHOẢN ZOOM" },
+    office365: { key: "office365", label: "Office 365", badge: "OFFICE 365", accountLabel: "TÀI KHOẢN OFFICE 365" },
+  };
+
+  function normalizeServiceKey(raw) {
+    const clean = String(raw || "").trim().toLowerCase().replace(/\s+/g, "");
+    if (clean === "zoom") return "zoom";
+    if (clean === "office365" || clean === "o365" || clean === "m365" || clean === "office") {
+      return "office365";
+    }
+    return "gmail";
+  }
+
+  function getServiceMeta(serviceKey) {
+    return SERVICES[normalizeServiceKey(serviceKey)];
+  }
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -115,104 +134,126 @@
     return [
       {
         id: "demo_1",
+        service: "gmail",
         email: "nguyenvana@gmail.com",
         customerId: "cust_nguyenvana",
         customerName: "Nguyễn Văn A",
         expiresAt: now + 1 * hour + 12 * min + 30 * 1000,
         totalDays: 30,
         orderCode: "#100101",
-        note: "Tài khoản mẫu 1 - Sắp hết hạn trong ngày",
+        note: "Gmail cá nhân - Sắp hết hạn trong ngày",
         internalNote: "Ghi chú nội bộ mẫu",
         createdAt: now - 29 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_2",
-        email: "tranthib.01@gmail.com",
-        customerId: "cust_tranthib",
-        customerName: "Trần Thị B",
-        expiresAt: now + 1 * DAY_MS + 4 * hour + 20 * min,
+        service: "zoom",
+        email: "zoom.nguyenvana@meeting.vn",
+        customerId: "cust_nguyenvana",
+        customerName: "Nguyễn Văn A",
+        expiresAt: now + 2 * DAY_MS + 4 * hour + 20 * min,
         totalDays: 30,
-        orderCode: "#100102",
-        note: "Gói tháng 30 ngày",
+        orderCode: "#ZM1001",
+        note: "Zoom Pro 100 người - Gia hạn hàng tháng",
         internalNote: "",
         createdAt: now - 28 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_3",
-        email: "tranthib.02@gmail.com",
+        service: "office365",
+        email: "office365@tranthib.vn",
         customerId: "cust_tranthib",
         customerName: "Trần Thị B",
-        expiresAt: now + 2 * DAY_MS + 3 * hour + 15 * min,
+        expiresAt: now + 3 * DAY_MS + 3 * hour + 15 * min,
         totalDays: 30,
-        orderCode: "#100103",
-        note: "Gói Drive / AI định kỳ",
+        orderCode: "#O36501",
+        note: "Office 365 Family + 1TB OneDrive",
         internalNote: "",
         createdAt: now - 27 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_4",
-        email: "ctv01.khach1@gmail.com",
-        customerId: "cust_ctvmau01",
-        customerName: "CTV Mẫu 01",
-        expiresAt: now + 2 * DAY_MS + 6 * hour + 40 * min,
+        service: "gmail",
+        email: "tranthib.01@gmail.com",
+        customerId: "cust_tranthib",
+        customerName: "Trần Thị B",
+        expiresAt: now + 1 * DAY_MS + 6 * hour + 40 * min,
         totalDays: 30,
-        orderCode: "#100104",
-        note: "Nhánh CTV - Cần xác nhận trước khi hết hạn",
+        orderCode: "#100102",
+        note: "Gói Gmail 30 ngày",
         internalNote: "",
         createdAt: now - 26 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_5",
-        email: "ctv01.khach2@gmail.com",
+        service: "zoom",
+        email: "zoom.ctv01@meeting.vn",
         customerId: "cust_ctvmau01",
         customerName: "CTV Mẫu 01",
         expiresAt: now + 2 * DAY_MS + 20 * hour + 10 * min,
         totalDays: 30,
-        orderCode: "#100105",
-        note: "Nhánh CTV - Gói tháng 30 ngày",
+        orderCode: "#ZM2001",
+        note: "Zoom Pro CTV - Phòng họp không giới hạn",
         internalNote: "",
         createdAt: now - 25 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_6",
-        email: "ctv02.user1@gmail.com",
-        customerId: "cust_ctvmau02",
-        customerName: "CTV Mẫu 02",
-        expiresAt: now + 5 * DAY_MS + 3 * hour + 10 * min,
+        service: "office365",
+        email: "m365.ctv01@outlook.com",
+        customerId: "cust_ctvmau01",
+        customerName: "CTV Mẫu 01",
+        expiresAt: now + 8 * DAY_MS + 3 * hour + 10 * min,
         totalDays: 30,
-        orderCode: "#100106",
-        note: "Đã thanh toán kỳ tiếp theo",
+        orderCode: "#O36502",
+        note: "Office 365 CTV - 5 thiết bị",
         internalNote: "",
-        createdAt: now - 24 * DAY_MS,
+        createdAt: now - 22 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_7",
-        email: "ctv01.khach3@gmail.com",
+        service: "gmail",
+        email: "ctv01.khach1@gmail.com",
         customerId: "cust_ctvmau01",
         customerName: "CTV Mẫu 01",
         expiresAt: now + 14 * DAY_MS + 8 * hour + 20 * min,
         totalDays: 30,
         orderCode: "#100107",
-        note: "Gói dài hạn CTV",
+        note: "Gói Gmail dài hạn CTV",
         internalNote: "",
         createdAt: now - 16 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_8",
-        email: "ctv02.user2@gmail.com",
+        service: "zoom",
+        email: "zoom.ctv02@meeting.vn",
         customerId: "cust_ctvmau02",
         customerName: "CTV Mẫu 02",
-        expiresAt: now + 26 * DAY_MS + 11 * hour + 45 * min,
+        expiresAt: now + 19 * DAY_MS + 11 * hour + 45 * min,
         totalDays: 30,
-        orderCode: "#100108",
-        note: "Tài khoản mới kích hoạt",
+        orderCode: "#ZM2002",
+        note: "Zoom Pro CTV - Nhánh 02",
+        internalNote: "",
+        createdAt: now - 11 * DAY_MS,
+        isDemo: true,
+      },
+      {
+        id: "demo_9",
+        service: "office365",
+        email: "m365.ctv02@outlook.com",
+        customerId: "cust_ctvmau02",
+        customerName: "CTV Mẫu 02",
+        expiresAt: now + 26 * DAY_MS + 5 * hour + 30 * min,
+        totalDays: 30,
+        orderCode: "#O36503",
+        note: "Office 365 CTV - Kích hoạt mới",
         internalNote: "",
         createdAt: now - 4 * DAY_MS,
         isDemo: true,
@@ -226,15 +267,31 @@
       {
         id: "req_demo_1",
         accountId: "demo_1",
+        service: "gmail",
         email: "nguyenvana@gmail.com",
         customerName: "Nguyễn Văn A",
         tier: "retail",
         requestedDays: 30,
         estimatedPrice: 100000,
         contactInfo: "Zalo 0900 111 222",
-        note: "Yêu cầu gia hạn mẫu 30 ngày.",
+        note: "Yêu cầu gia hạn mẫu Gmail 30 ngày.",
         status: "pending",
         createdAt: now - 25 * 60 * 1000,
+        isDemo: true,
+      },
+      {
+        id: "req_demo_2",
+        accountId: "demo_5",
+        service: "zoom",
+        email: "zoom.ctv01@meeting.vn",
+        customerName: "CTV Mẫu 01",
+        tier: "ctv",
+        requestedDays: 30,
+        estimatedPrice: 120000,
+        contactInfo: "Zalo 0900 333 444",
+        note: "CTV xin gia hạn thêm 1 tháng Zoom Pro.",
+        status: "pending",
+        createdAt: now - 10 * 60 * 1000,
         isDemo: true,
       },
     ];
@@ -262,30 +319,24 @@
       );
     }
 
-    if (schemaVer !== "5") {
-      // Replace old demo seeds cleanly while keeping any real user-created items
+    if (schemaVer !== "6") {
+      // Sync demo seeds across Gmail, Zoom, Office 365 while keeping user-created items
       const oldDemoCustIds = new Set(["cust_thao", "cust_hoang", "cust_huy", "cust_media"]);
       const customCustomers = safeParseArray(localStorage.getItem(CUSTOMERS_KEY)).filter(
         (c) => !c.isDemo && !oldDemoCustIds.has(c.id)
       );
-      const customAccounts = safeParseArray(localStorage.getItem(ACCOUNTS_KEY)).filter(
-        (a) => !a.isDemo && !String(a.id || "").startsWith("demo_")
-      );
-      const customRequests = safeParseArray(localStorage.getItem(REQUESTS_KEY)).filter(
-        (r) => !r.isDemo && r.id !== "req_demo_1"
-      );
+      const customAccounts = safeParseArray(localStorage.getItem(ACCOUNTS_KEY))
+        .filter((a) => !a.isDemo && !String(a.id || "").startsWith("demo_"))
+        .map((a) => ({ ...a, service: normalizeServiceKey(a.service) }));
+      const customRequests = safeParseArray(localStorage.getItem(REQUESTS_KEY))
+        .filter((r) => !r.isDemo && !String(r.id || "").startsWith("req_demo_"))
+        .map((r) => ({ ...r, service: normalizeServiceKey(r.service) }));
 
       saveCustomers(customCustomers.concat(createSeedCustomers()));
       saveAccounts(customAccounts.concat(createSeedAccounts()));
       saveRequests(customRequests.concat(createSeedRequests()));
 
-      // Clear stale customer session if pointing to removed demo customer/email
-      const curSess = safeParse(localStorage.getItem(CUSTOMER_SESSION_KEY), null);
-      if (curSess && (oldDemoCustIds.has(curSess.customerId) || String(curSess.email || "").includes("songthao"))) {
-        localStorage.removeItem(CUSTOMER_SESSION_KEY);
-      }
-
-      localStorage.setItem(SCHEMA_KEY, "5");
+      localStorage.setItem(SCHEMA_KEY, "6");
     }
   }
 
@@ -415,6 +466,7 @@
 
     const item = {
       id: uid("acc"),
+      service: normalizeServiceKey(payload.service),
       email: String(payload.email || "").trim(),
       customerId: cust.customerId,
       customerName: cust.customerName,
@@ -430,7 +482,7 @@
     list.push(item);
     saveAccounts(list);
     pushHistory({
-      action: "Thêm Gmail",
+      action: `Thêm ${getServiceMeta(item.service).label}`,
       email: item.email,
       detail: `${item.customerName} · ${item.totalDays} ngày${item.orderCode ? " (" + item.orderCode + ")" : ""}`,
     });
@@ -458,6 +510,7 @@
 
     const updated = {
       ...current,
+      service: payload.service !== undefined ? normalizeServiceKey(payload.service) : normalizeServiceKey(current.service),
       email: String(payload.email || current.email).trim(),
       customerId,
       customerName,
@@ -477,7 +530,7 @@
     list[idx] = updated;
     saveAccounts(list);
     pushHistory({
-      action: "Cập nhật Gmail",
+      action: `Cập nhật ${getServiceMeta(updated.service).label}`,
       email: updated.email,
       detail: `${updated.customerName} · ${updated.note || "Đã sửa thông tin"}`,
     });
@@ -536,6 +589,7 @@
       const cust = ensureCustomerExistsByName(item.customerName || "Khách lẻ");
       return {
         id: uid("acc") + idx,
+        service: normalizeServiceKey(item.service),
         email: item.email,
         customerId: cust.customerId,
         customerName: cust.customerName,
@@ -553,7 +607,7 @@
     if (added.length > 0) {
       pushHistory({
         action: "Nhập hàng loạt",
-        email: `${added.length} tài khoản Gmail`,
+        email: `${added.length} tài khoản`,
         detail: `Từ ${added[0].email}${added.length > 1 ? "..." : ""}`,
       });
     }
@@ -728,15 +782,17 @@
   function submitRenewalRequest(payload) {
     const list = loadRequests();
     const acc = loadAccounts().find((a) => a.id === payload.accountId);
+    const service = acc ? normalizeServiceKey(acc.service) : normalizeServiceKey(payload.service);
     const tier = acc ? getAccountTier(acc) : "retail";
     const reqDays = Math.max(1, Number(payload.requestedDays) || 30);
     const estimatedPrice = acc
-      ? computePriceForDays(tier, reqDays, acc.customPrice)
-      : computePriceForDays(tier, reqDays);
+      ? computePriceForDays(tier, reqDays, acc.customPrice, service)
+      : computePriceForDays(tier, reqDays, 0, service);
 
     const req = {
       id: uid("req"),
       accountId: payload.accountId,
+      service,
       email: acc ? acc.email : String(payload.email || "").trim(),
       customerName: acc ? acc.customerName : String(payload.customerName || "Khách hàng").trim(),
       tier,
@@ -753,7 +809,7 @@
     pushHistory({
       action: "Khách gửi yêu cầu",
       email: req.email,
-      detail: `${tier === "ctv" ? "CTV" : "Khách lẻ"} · +${req.requestedDays} ngày (${formatVnd(estimatedPrice)})`,
+      detail: `${getServiceMeta(service).label} · ${tier === "ctv" ? "CTV" : "Khách lẻ"} · +${req.requestedDays}n (${formatVnd(estimatedPrice)})`,
     });
     return req;
   }
@@ -840,12 +896,14 @@
       .filter((a) => a && typeof a.email === "string" && a.email.trim())
       .map((a, idx) => ({
         id: a.id || uid("acc") + idx,
+        service: normalizeServiceKey(a.service),
         email: a.email.trim(),
         customerId: a.customerId || "",
         customerName: String(a.customerName || "Khách lẻ").trim(),
         expiresAt: Number(a.expiresAt) || Date.now() + 30 * DAY_MS,
         totalDays: Math.max(1, Number(a.totalDays) || 30),
         orderCode: String(a.orderCode || "").trim(),
+        customPrice: Number(a.customPrice) > 0 ? Math.round(Number(a.customPrice)) : 0,
         note: String(a.note || "").trim(),
         internalNote: String(a.internalNote || "").trim(),
         createdAt: Number(a.createdAt) || Date.now(),
@@ -1016,26 +1074,51 @@
     return next;
   }
 
-  // CTV vs Retail Tier Pricing
+  // CTV vs Retail Tier Pricing per Service Branch (gmail | zoom | office365)
   function getDefaultPricing() {
     return {
-      ctv: { 7: 25000, 15: 45000, 30: 80000, 90: 220000, 365: 800000 },
-      retail: { 7: 35000, 15: 60000, 30: 100000, 90: 280000, 365: 1000000 },
+      gmail: {
+        ctv: { 7: 25000, 15: 45000, 30: 80000, 90: 220000, 365: 800000 },
+        retail: { 7: 35000, 15: 60000, 30: 100000, 90: 280000, 365: 1000000 },
+      },
+      zoom: {
+        ctv: { 7: 35000, 15: 65000, 30: 120000, 90: 330000, 365: 1200000 },
+        retail: { 7: 50000, 15: 90000, 30: 150000, 90: 420000, 365: 1500000 },
+      },
+      office365: {
+        ctv: { 7: 20000, 15: 35000, 30: 60000, 90: 160000, 365: 550000 },
+        retail: { 7: 30000, 15: 50000, 30: 85000, 90: 230000, 365: 750000 },
+      },
     };
   }
 
-  function getPricingConfig() {
+  function getPricingConfig(serviceKey) {
     const defaults = getDefaultPricing();
     const parsed = safeParse(localStorage.getItem(PRICING_CONFIG_KEY), null);
-    if (!parsed || typeof parsed !== "object") return defaults;
-    return {
-      ctv: { ...defaults.ctv, ...(parsed.ctv || {}) },
-      retail: { ...defaults.retail, ...(parsed.retail || {}) },
+    const merged = {
+      gmail: {
+        ctv: { ...defaults.gmail.ctv, ...((parsed && parsed.gmail && parsed.gmail.ctv) || {}) },
+        retail: { ...defaults.gmail.retail, ...((parsed && parsed.gmail && parsed.gmail.retail) || {}) },
+      },
+      zoom: {
+        ctv: { ...defaults.zoom.ctv, ...((parsed && parsed.zoom && parsed.zoom.ctv) || {}) },
+        retail: { ...defaults.zoom.retail, ...((parsed && parsed.zoom && parsed.zoom.retail) || {}) },
+      },
+      office365: {
+        ctv: { ...defaults.office365.ctv, ...((parsed && parsed.office365 && parsed.office365.ctv) || {}) },
+        retail: { ...defaults.office365.retail, ...((parsed && parsed.office365 && parsed.office365.retail) || {}) },
+      },
     };
+    if (serviceKey) {
+      return merged[normalizeServiceKey(serviceKey)];
+    }
+    return merged;
   }
 
-  function savePricingConfig(payload) {
-    const defaults = getDefaultPricing();
+  function savePricingConfig(serviceKey, payload) {
+    const svc = normalizeServiceKey(serviceKey);
+    const all = getPricingConfig();
+    const defaults = getDefaultPricing()[svc];
     const cleanMap = (src, fb) => {
       const out = {};
       [7, 15, 30, 90, 365].forEach((d) => {
@@ -1044,17 +1127,17 @@
       });
       return out;
     };
-    const next = {
+    all[svc] = {
       ctv: cleanMap(payload && payload.ctv, defaults.ctv),
       retail: cleanMap(payload && payload.retail, defaults.retail),
     };
-    localStorage.setItem(PRICING_CONFIG_KEY, JSON.stringify(next));
+    localStorage.setItem(PRICING_CONFIG_KEY, JSON.stringify(all));
     pushHistory({
-      action: "Cập nhật bảng giá",
-      email: `CTV ${formatVnd(next.ctv[30])}/30n | Lẻ ${formatVnd(next.retail[30])}/30n`,
-      detail: "Đã lưu bảng giá 2 luồng CTV & Khách lẻ",
+      action: `Cập nhật giá ${getServiceMeta(svc).label}`,
+      email: `CTV ${formatVnd(all[svc].ctv[30])}/30n | Lẻ ${formatVnd(all[svc].retail[30])}/30n`,
+      detail: `Đã lưu bảng giá ${getServiceMeta(svc).label} cho 2 luồng CTV & Khách lẻ`,
     });
-    return next;
+    return all;
   }
 
   function getAccountTier(account) {
@@ -1069,10 +1152,10 @@
     return cust && cust.tier === "ctv" ? "ctv" : "retail";
   }
 
-  function computePriceForDays(tier, days, customPrice30) {
+  function computePriceForDays(tier, days, customPrice30, serviceKey) {
     const d = Math.max(1, Number(days) || 30);
-    const pricing = getPricingConfig();
-    const table = tier === "ctv" ? pricing.ctv : pricing.retail;
+    const svcPricing = getPricingConfig(serviceKey || "gmail");
+    const table = tier === "ctv" ? svcPricing.ctv : svcPricing.retail;
     if (Number.isFinite(Number(customPrice30)) && Number(customPrice30) > 0) {
       return Math.round(((d / 30) * Number(customPrice30)) / 1000) * 1000;
     }
@@ -1087,6 +1170,9 @@
 
   global.GmailStore = {
     DAY_MS,
+    SERVICES,
+    normalizeServiceKey,
+    getServiceMeta,
     loadAccounts,
     saveAccounts,
     loadCustomers,

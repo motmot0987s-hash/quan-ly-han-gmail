@@ -10,6 +10,7 @@
 
   const state = {
     gateMode: "branch", // branch | email
+    serviceFilter: "all", // all | gmail | zoom | office365
     search: "",
     filter: "all",
     sort: "soonest",
@@ -84,7 +85,7 @@
       $("sessionModeLabel").textContent = tierTag;
       $("sessionDisplayName").textContent = `${session.customerName} (@${session.username})`;
     } else {
-      $("sessionModeLabel").textContent = `TRA CỨU GMAIL · ${tierTag}`;
+      $("sessionModeLabel").textContent = `TRA CỨU TÀI KHOẢN · ${tierTag}`;
       $("sessionDisplayName").textContent = session.email;
     }
 
@@ -96,16 +97,27 @@
     const now = Date.now();
     const scoped = Store.getCustomerScopedAccounts(session).map((acc) => ({
       acc,
+      svc: Store.normalizeServiceKey(acc.service),
       status: Store.computeStatus(acc, now),
     }));
 
-    const counts = { all: scoped.length, urgent: 0, soon: 0, safe: 0, expired: 0 };
-    scoped.forEach(({ status }) => {
+    const svcCounts = { all: scoped.length, gmail: 0, zoom: 0, office365: 0 };
+    scoped.forEach(({ svc }) => {
+      svcCounts[svc] = (svcCounts[svc] || 0) + 1;
+    });
+
+    const byService =
+      state.serviceFilter === "all"
+        ? scoped
+        : scoped.filter(({ svc }) => svc === state.serviceFilter);
+
+    const counts = { all: byService.length, urgent: 0, soon: 0, safe: 0, expired: 0 };
+    byService.forEach(({ status }) => {
       counts[status.tier] = (counts[status.tier] || 0) + 1;
     });
 
     const query = state.search.trim().toLowerCase();
-    const filtered = scoped.filter(({ acc, status }) => {
+    const filtered = byService.filter(({ acc, status }) => {
       if (state.filter !== "all" && status.tier !== state.filter) return false;
       if (!query) return true;
       return (
@@ -120,11 +132,11 @@
       return a.acc.expiresAt - b.acc.expiresAt;
     });
 
-    return { scoped, filtered, counts, session };
+    return { scoped, filtered, counts, svcCounts, session };
   }
 
   function renderDashboard() {
-    const { scoped, filtered, counts, session } = getScopedFilteredAccounts();
+    const { scoped, filtered, counts, svcCounts, session } = getScopedFilteredAccounts();
     const scopedIds = new Set(scoped.map(({ acc }) => acc.id));
     const myRequests = Store.loadRequests().filter((r) => scopedIds.has(r.accountId));
     const pendingByAccId = new Map();
@@ -134,16 +146,24 @@
         if (!pendingByAccId.has(r.accountId)) pendingByAccId.set(r.accountId, r);
       });
 
-    const activeCount = scoped.length - counts.expired;
+    const totalExpiredAll = scoped.filter((x) => x.status.tier === "expired").length;
+    const activeCount = scoped.length - totalExpiredAll;
     const scopeLabel = session && session.mode === "branch" ? session.customerName : session ? session.email : "";
     $("headerSubtitle").textContent =
       `${activeCount} tài khoản còn hiệu lực thuộc nhánh ${scopeLabel} · Cập nhật ${formatTimeOnly(
         state.lastRefreshAt
       )}, tự làm mới mỗi 30 giây.`;
 
-    $("kpiTotal").textContent = String(counts.all);
-    $("kpiUrgent").textContent = String(counts.urgent + counts.expired);
+    $("kpiTotal").textContent = String(scoped.length);
+    $("kpiUrgent").textContent = String(
+      scoped.filter((x) => x.status.tier === "urgent" || x.status.tier === "expired").length
+    );
     $("myReqCount").textContent = String(myRequests.length);
+
+    document.querySelectorAll("[data-svc-count]").forEach((el) => {
+      const k = el.getAttribute("data-svc-count");
+      el.textContent = String(svcCounts[k] || 0);
+    });
 
     document.querySelectorAll("[data-count]").forEach((el) => {
       const key = el.getAttribute("data-count");
@@ -174,9 +194,10 @@
     const hmsClass = status.tier === "expired" ? "clock-hms expired" : "clock-hms";
     const orderDisplay = acc.orderCode ? escapeHtml(acc.orderCode) : "—";
     const customerDisplay = escapeHtml(acc.customerName || "Khách lẻ");
+    const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
-    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice);
+    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice, svc.key);
     const noteText = acc.note ? escapeHtml(acc.note) : "Không có ghi chú thêm";
     const noteClass = acc.note ? "note-box readonly" : "note-box readonly is-empty";
 
@@ -187,9 +208,10 @@
     return `
       <article class="account-card status-${status.tier}" data-id="${escapeHtml(acc.id)}">
         <div class="card-head">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="card-micro-label">${customerDisplay}</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="service-badge svc-${svc.key}">${svc.badge}</span>
             <span class="tier-badge tier-${tier}">${tierText}</span>
+            <span class="card-micro-label">${customerDisplay}</span>
           </div>
           <span class="status-badge badge-${status.tier}" data-role="badge">${status.badgeText}</span>
         </div>
@@ -298,12 +320,13 @@
   function updateRequestPricePreview() {
     const acc = Store.loadAccounts().find((a) => a.id === $("reqAccountId").value);
     if (!acc) return;
+    const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     const days = Math.max(1, Number($("reqDaysInput").value) || 30);
-    const amount = Store.computePriceForDays(tier, days, acc.customPrice);
-    const label = tier === "ctv" ? "Giá CTV (Cộng tác viên)" : "Giá Khách lẻ";
+    const amount = Store.computePriceForDays(tier, days, acc.customPrice, svc.key);
+    const label = tier === "ctv" ? "Giá CTV" : "Giá Khách lẻ";
     $("reqPricePreview").innerHTML = `
-      <span>Chi phí dự kiến (${label} · ${days} ngày):</span>
+      <span>Chi phí ${svc.label} (${label} · ${days} ngày):</span>
       <strong>${Store.formatVnd(amount)}</strong>
     `;
   }
@@ -313,9 +336,10 @@
     if (!acc) return;
 
     const customer = Store.loadCustomers().find((c) => c.id === acc.customerId);
+    const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     $("reqAccountId").value = acc.id;
-    $("reqEmailDisplay").textContent = acc.email;
+    $("reqEmailDisplay").textContent = `[${svc.badge}] ${acc.email}`;
     $("reqCurrentInfo").textContent =
       `Khách hàng: ${acc.customerName || "Khách lẻ"} (${tier === "ctv" ? "CTV" : "Khách lẻ"}) · Hạn: ${formatDateTime(acc.expiresAt)}`;
     $("reqDaysInput").value = "30";
@@ -324,7 +348,7 @@
 
     document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
       const d = Number(b.getAttribute("data-days"));
-      const p = Store.computePriceForDays(tier, d, acc.customPrice);
+      const p = Store.computePriceForDays(tier, d, acc.customPrice, svc.key);
       const dayLabel = d === 365 ? "1 năm" : `${d}n`;
       b.textContent = `+${dayLabel} · ${Store.formatVnd(p)}`;
       b.classList.toggle("active", d === 30);
@@ -423,6 +447,16 @@
       $("searchInput").value = "";
       state.filter = "all";
       syncSessionView();
+    });
+
+    // Customer service branch tabs
+    document.querySelectorAll("#custServiceTabs .service-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#custServiceTabs .service-tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.serviceFilter = btn.getAttribute("data-service");
+        renderDashboard();
+      });
     });
 
     // Dashboard controls
@@ -558,8 +592,9 @@
   function openZaloForAccount(accountId) {
     const acc = Store.loadAccounts().find((a) => a.id === accountId);
     if (!acc) return;
+    const svc = Store.getServiceMeta(acc.service);
     const msg =
-      `Chào shop, mình cần kiểm tra/gia hạn Gmail: ${acc.email}` +
+      `Chào shop, mình cần kiểm tra/gia hạn ${svc.label}: ${acc.email}` +
       ` | Nhánh: ${acc.customerName || "Khách lẻ"}` +
       (acc.orderCode ? ` | Mã đơn: ${acc.orderCode}` : "") +
       ` | Hạn hiện tại: ${formatDateTime(acc.expiresAt)}. Nhờ shop hỗ trợ giúp nhé!`;
@@ -575,10 +610,11 @@
     });
     closeModal("requestModal");
     renderDashboard();
+    const svc = Store.getServiceMeta(req.service);
     if (openZaloAfter) {
       const tierLabel = req.tier === "ctv" ? "CTV" : "Khách lẻ";
       const msg =
-        `Chào shop, mình cần gia hạn Gmail: ${req.email}` +
+        `Chào shop, mình cần gia hạn ${svc.label}: ${req.email}` +
         ` | Luồng: ${tierLabel}` +
         ` | Gói: +${req.requestedDays} ngày (${Store.formatVnd(req.estimatedPrice)})` +
         (req.contactInfo ? ` | Liên hệ: ${req.contactInfo}` : "") +
@@ -586,7 +622,7 @@
       openZaloWithMessage(msg);
     } else {
       showToast(
-        `Đã gửi yêu cầu +${req.requestedDays} ngày (${Store.formatVnd(req.estimatedPrice)}) cho ${req.email}!`,
+        `Đã gửi yêu cầu ${svc.label} +${req.requestedDays} ngày (${Store.formatVnd(req.estimatedPrice)})!`,
         "success"
       );
     }
