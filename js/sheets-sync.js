@@ -322,12 +322,40 @@
 
       const timeObj = parseTimeStr(timeStr);
       const openParsed = parseDayMonthYear(openStr, 2025);
-      const famExpParsed = parseDayMonthYear(expStr, 2026) || {
-        day: (openParsed && openParsed.day) || 1,
-        month: (openParsed && openParsed.month) || 12,
-        year: 2026,
-        hasExplicitYear: false,
-      };
+      const renewParsed = parseDayMonthYear(renewStr, 2026);
+      const explicitSlotYears = slotPairs
+        .map(([dateIdx]) => parseDayMonthYear(cleanCell(r[dateIdx]), null))
+        .filter((p) => p && p.hasExplicitYear)
+        .map((p) => p.year);
+
+      let famExpParsed = parseDayMonthYear(expStr, 2026);
+      if (!famExpParsed && openParsed) {
+        let famExpYear = openParsed.year + 1;
+        if (!openParsed.hasExplicitYear) {
+          if (explicitSlotYears.length > 0) {
+            famExpYear = explicitSlotYears[0] + 1;
+          } else {
+            famExpYear = openParsed.month >= 10 ? 2026 : 2027;
+          }
+        }
+        famExpParsed = { day: openParsed.day, month: openParsed.month, year: famExpYear };
+      }
+      if (!famExpParsed) {
+        const firstSlotParsed = slotPairs
+          .map(([dateIdx]) => parseDayMonthYear(cleanCell(r[dateIdx]), null))
+          .find(Boolean);
+        if (explicitSlotYears.length > 0 && firstSlotParsed) {
+          famExpParsed = {
+            day: firstSlotParsed.day,
+            month: firstSlotParsed.month,
+            year: explicitSlotYears[0] + 1,
+          };
+        } else if (renewParsed) {
+          famExpParsed = { ...renewParsed };
+        } else {
+          famExpParsed = { day: 1, month: 12, year: 2026 };
+        }
+      }
       const famExpiresAt = toLocalTimestamp(famExpParsed, timeObj) || Date.now() + 365 * 86400000;
 
       const filledSlots = [];
@@ -342,8 +370,20 @@
         if (joinParsed) {
           let joinYear = joinParsed.year;
           if (!joinParsed.hasExplicitYear) {
-            if (famExpParsed.month >= 10 && joinParsed.month <= 3) {
+            if (famExpParsed.year >= 2027) {
+              joinYear = famExpParsed.year - 1;
+            } else if (famExpParsed.month >= 10 && joinParsed.month <= 3) {
               joinYear = famExpParsed.year;
+            } else if (
+              !openStr &&
+              !expStr &&
+              renewParsed &&
+              renewParsed.year === 2026 &&
+              renewParsed.month === 12 &&
+              joinParsed.month === 12 &&
+              joinParsed.day <= 5
+            ) {
+              joinYear = 2026;
             } else {
               joinYear = famExpParsed.year - 1;
             }
