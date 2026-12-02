@@ -555,6 +555,21 @@
   }
 
   function renderBackupTab() {
+    const syncCfg = Store.getSheetSyncConfig();
+    if ($("sheetUrlInput") && !$("sheetUrlInput").value) {
+      $("sheetUrlInput").value = syncCfg.sheetUrl || (window.SheetSync ? window.SheetSync.DEFAULT_SHEET_URL : "");
+    }
+    if ($("sheetSyncStatus")) {
+      if (syncCfg.lastSyncAt && syncCfg.stats) {
+        const o365Total = (syncCfg.stats.o365Ctv || 0) + (syncCfg.stats.o365Fam || 0) + (syncCfg.stats.o365Slots || 0);
+        $("sheetSyncStatus").textContent =
+          `Lần đồng bộ gần nhất (${formatDateTime(syncCfg.lastSyncAt)}): ${syncCfg.stats.total} TK ` +
+          `(Zoom ${syncCfg.stats.zoom} · Office 365 ${o365Total} gồm ${syncCfg.stats.o365Slots} slot lẻ).`;
+      } else {
+        $("sheetSyncStatus").textContent = "Chưa đồng bộ trực tiếp trong phiên này.";
+      }
+    }
+
     const history = Store.loadHistory();
     const listEl = $("historyList");
     if (history.length === 0) {
@@ -819,6 +834,64 @@
     showToast("Đã xuất bảng CSV!", "success");
   }
 
+  let isSyncingSheet = false;
+
+  async function runGoogleSheetSync() {
+    if (isSyncingSheet) return;
+    if (!window.SheetSync) {
+      showToast("Không tìm thấy mô-đun đồng bộ Google Sheet.", "error");
+      return;
+    }
+
+    const syncButtons = [
+      $("btnSyncGoogleSheet"),
+      $("btnSyncFromDemoBanner"),
+      $("btnSyncGoogleSheetPanel"),
+    ].filter(Boolean);
+    const savedLabels = syncButtons.map((b) => b.textContent);
+
+    isSyncingSheet = true;
+    syncButtons.forEach((b) => {
+      b.disabled = true;
+      b.textContent = "Đang tải từ Google Sheet...";
+    });
+
+    try {
+      const cfg = Store.getSheetSyncConfig();
+      const inputVal = $("sheetUrlInput") ? $("sheetUrlInput").value.trim() : "";
+      const sheetUrl = inputVal || cfg.sheetUrl || window.SheetSync.DEFAULT_SHEET_URL;
+      if ($("sheetUrlInput")) $("sheetUrlInput").value = sheetUrl;
+
+      const result = await window.SheetSync.syncFromGoogleSheet(sheetUrl);
+      const merged = Store.mergeSheetSyncData({
+        accounts: result.accounts,
+        customers: result.customers,
+        stats: result.stats,
+        sheetUrl,
+      });
+
+      state.displayLimit = PAGE_SIZE;
+      renderAll();
+      const o365Total =
+        result.stats.o365Ctv + result.stats.o365Fam + result.stats.o365Slots;
+      showToast(
+        `Đồng bộ xong ${merged.syncedCount} TK từ Google Sheet (Zoom ${result.stats.zoom} · Office 365 ${o365Total})!`,
+        "success"
+      );
+    } catch (err) {
+      showToast(
+        "Đồng bộ Google Sheet thất bại: " + ((err && err.message) || "Lỗi mạng"),
+        "error"
+      );
+    } finally {
+      isSyncingSheet = false;
+      syncButtons.forEach((b, idx) => {
+        b.disabled = false;
+        b.textContent = savedLabels[idx];
+      });
+    }
+  }
+
   function bindEvents() {
     // Admin Login
     $("loginForm").addEventListener("submit", async (e) => {
@@ -852,6 +925,10 @@
       Store.clearDemoData();
       renderAll();
       showToast("Đã xóa toàn bộ dữ liệu mẫu!", "success");
+    });
+
+    [$("btnSyncGoogleSheet"), $("btnSyncFromDemoBanner"), $("btnSyncGoogleSheetPanel")].forEach((btn) => {
+      if (btn) btn.addEventListener("click", runGoogleSheetSync);
     });
 
     // Tabs

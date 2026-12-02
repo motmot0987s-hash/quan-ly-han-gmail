@@ -16,6 +16,7 @@
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
   const CONTACT_CONFIG_KEY = "gmail_expiry_tracker_contact_v3";
   const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v6";
+  const SHEET_SYNC_CONFIG_KEY = "gmail_expiry_tracker_sheet_cfg_v1";
 
   const SERVICES = {
     gmail: { key: "gmail", label: "Gmail", badge: "GMAIL", accountLabel: "TÀI KHOẢN GMAIL" },
@@ -928,6 +929,78 @@
     return sanitizedAccounts;
   }
 
+  function getSheetSyncConfig() {
+    const parsed = safeParse(localStorage.getItem(SHEET_SYNC_CONFIG_KEY), null);
+    return {
+      sheetUrl:
+        (parsed && parsed.sheetUrl) ||
+        "https://docs.google.com/spreadsheets/d/16Wq3HNbdy6kC8etVB8ZASnwdyNN_OIylnVLSaUHZ1CE/edit",
+      lastSyncAt: (parsed && Number(parsed.lastSyncAt)) || 0,
+      stats: (parsed && parsed.stats) || null,
+    };
+  }
+
+  function saveSheetSyncConfig(cfg) {
+    const cur = getSheetSyncConfig();
+    const next = {
+      sheetUrl: String((cfg && cfg.sheetUrl) || cur.sheetUrl).trim(),
+      lastSyncAt: cfg && cfg.lastSyncAt ? Number(cfg.lastSyncAt) : cur.lastSyncAt,
+      stats: cfg && cfg.stats ? cfg.stats : cur.stats,
+    };
+    localStorage.setItem(SHEET_SYNC_CONFIG_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  function mergeSheetSyncData({ accounts, customers, stats, sheetUrl }) {
+    ensureInitialized();
+    const manualAccounts = loadAccounts().filter(
+      (a) =>
+        !a.isDemo &&
+        !String(a.id || "").startsWith("demo_") &&
+        !String(a.id || "").startsWith("gs_")
+    );
+    const manualCustomers = loadCustomers().filter(
+      (c) => !c.isDemo && !String(c.id || "").startsWith("cust_gs_")
+    );
+    const manualRequests = loadRequests().filter(
+      (r) => !r.isDemo && !String(r.id || "").startsWith("req_demo_")
+    );
+
+    const syncedAccounts = (Array.isArray(accounts) ? accounts : []).map((a) => ({
+      ...a,
+      service: normalizeServiceKey(a.service),
+      isDemo: false,
+    }));
+    const syncedCustomers = (Array.isArray(customers) ? customers : []).map((c) => ({
+      ...c,
+      tier: c.tier === "ctv" ? "ctv" : "retail",
+      isDemo: false,
+    }));
+
+    saveAccounts([...manualAccounts, ...syncedAccounts]);
+    saveCustomers([...manualCustomers, ...syncedCustomers]);
+    saveRequests(manualRequests);
+    localStorage.setItem(SCHEMA_KEY, "6");
+
+    saveSheetSyncConfig({
+      sheetUrl,
+      lastSyncAt: Date.now(),
+      stats,
+    });
+
+    pushHistory({
+      action: "Đồng bộ Google Sheet",
+      email: `${syncedAccounts.length} tài khoản`,
+      detail: `Zoom ${stats ? stats.zoom : 0} · Office 365 ${stats ? (stats.o365Ctv || 0) + (stats.o365Fam || 0) + (stats.o365Slots || 0) : 0}`,
+    });
+
+    return {
+      total: manualAccounts.length + syncedAccounts.length,
+      syncedCount: syncedAccounts.length,
+      manualCount: manualAccounts.length,
+    };
+  }
+
   // Admin Config & Auth
   async function sha256Hex(text) {
     if (global.crypto && global.crypto.subtle) {
@@ -1202,6 +1275,9 @@
     hasDemoData,
     exportJsonPayload,
     importJsonPayload,
+    getSheetSyncConfig,
+    saveSheetSyncConfig,
+    mergeSheetSyncData,
     getAdminConfig,
     loginAdmin,
     changeAdminCredentials,

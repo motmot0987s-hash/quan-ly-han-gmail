@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5.0.2" />
+  <link rel="stylesheet" href="css/style.css?v=5.1.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -77,6 +77,7 @@
         </div>
 
         <div class="header-actions">
+          <button type="button" class="btn btn-accent" id="btnSyncGoogleSheet" title="Tải trực tiếp toàn bộ khách Zoom &amp; Office 365 từ Google Sheet">⟳ Đồng bộ Google Sheet</button>
           <button type="button" class="btn btn-primary" id="btnAddGmail">+ Thêm Tài khoản</button>
           <button type="button" class="btn btn-outline" id="btnAddCustomer">+ Nhánh Khách</button>
           <button type="button" class="btn btn-outline" id="btnBulkImport">Nhập nhanh</button>
@@ -90,9 +91,12 @@
     <div class="demo-banner hidden" id="demoBanner">
       <div class="demo-banner-text">
         <span class="demo-tag">DỮ LIỆU MẪU</span>
-        <span>Đang có tài khoản &amp; nhánh khách hàng mẫu minh họa. Bấm nút bên phải để dọn sạch và bắt đầu nhập dữ liệu thật.</span>
+        <span>Đang hiện dữ liệu mẫu. Bấm nút bên phải để tải trực tiếp toàn bộ 755 tài khoản Zoom &amp; Office 365 từ Google Sheet của bạn.</span>
       </div>
-      <button type="button" class="btn btn-sm btn-ghost-danger" id="btnClearDemo">Xóa dữ liệu mẫu</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-accent" id="btnSyncFromDemoBanner">⟳ Đồng bộ Google Sheet ngay</button>
+        <button type="button" class="btn btn-sm btn-ghost-danger" id="btnClearDemo">Xóa dữ liệu mẫu</button>
+      </div>
     </div>
 
     <!-- Admin Tabs -->
@@ -348,6 +352,19 @@
               </div>
               <button type="submit" class="btn btn-zalo" style="width:100%;">Lưu cấu hình Zalo &amp; Shop</button>
             </form>
+          </div>
+
+          <div class="backup-box">
+            <h3>Đồng bộ trực tiếp Google Sheet (Zoom &amp; Office 365)</h3>
+            <p class="hint-text" style="margin-bottom:10px;">
+              Tải trực tiếp 3 tab <strong>Zoom pro</strong>, <strong>MS365 (CTV)</strong> và <strong>Khách lẻ MS365</strong> (tách riêng từng slot khách) về trình duyệt này.
+            </p>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="sheetUrlInput">Link hoặc ID Google Sheet</label>
+              <input type="text" id="sheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/..." />
+            </div>
+            <button type="button" class="btn btn-accent" id="btnSyncGoogleSheetPanel" style="width:100%;">⟳ Đồng bộ ngay từ Google Sheet</button>
+            <small class="hint-text" id="sheetSyncStatus" style="display:block;margin-top:8px;">Chưa đồng bộ trực tiếp trong phiên này.</small>
           </div>
 
           <div class="backup-box">
@@ -617,7 +634,8 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=5.0.2"></script>
-  <script src="js/admin.js?v=5.0.2"></script>
+  <script src="js/store.js?v=5.1.0"></script>
+  <script src="js/sheets-sync.js?v=5.1.0"></script>
+  <script src="js/admin.js?v=5.1.0"></script>
 </body>
 </html>
