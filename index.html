@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thời Hạn Tài Khoản Gmail — Theo Dõi &amp; Gia Hạn</title>
+  <title>Thời Hạn Tài Khoản Gmail — Tra Cứu &amp; Gia Hạn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=1.0.0" />
+  <link rel="stylesheet" href="css/style.css?v=2.0.0" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
+    <!-- Customer Header -->
     <header class="top-header">
       <div class="header-left">
         <div class="brand-badge">
           <span class="pulse-dot" aria-hidden="true"></span>
-          QUẢN LÝ THỜI HẠN GMAIL
+          CỔNG THEO DÕI THỜI HẠN GMAIL
         </div>
         <h1>THỜI HẠN TÀI KHOẢN</h1>
         <p class="header-subtitle" id="headerSubtitle">
@@ -27,11 +27,11 @@
       <div class="header-right">
         <div class="kpi-strip" id="kpiStrip">
           <div class="kpi-chip kpi-total">
-            <span class="kpi-label">Tổng Gmail</span>
+            <span class="kpi-label">Đang theo dõi</span>
             <strong class="kpi-val" id="kpiTotal">0</strong>
           </div>
           <div class="kpi-chip kpi-urgent">
-            <span class="kpi-label">Cần xử lý</span>
+            <span class="kpi-label">Cần gia hạn</span>
             <strong class="kpi-val" id="kpiUrgent">0</strong>
           </div>
           <div class="kpi-chip kpi-soon">
@@ -45,23 +45,11 @@
         </div>
 
         <div class="header-actions">
-          <button type="button" class="btn btn-primary" id="btnAddSingle">+ Thêm Gmail</button>
-          <button type="button" class="btn btn-outline" id="btnBulkImport">Nhập nhanh</button>
-          <button type="button" class="btn btn-outline" id="btnHistory">Lịch sử</button>
-          <button type="button" class="btn btn-outline" id="btnBackup">Xuất / Nhập</button>
+          <button type="button" class="btn btn-outline" id="btnMyRequests">Yêu cầu đã gửi (<span id="myReqCount">0</span>)</button>
           <button type="button" class="btn btn-accent" id="btnRefreshNow" title="Làm mới ngay">Cập nhật</button>
         </div>
       </div>
     </header>
-
-    <!-- Sample Data Notice (shown only if sample items exist) -->
-    <div class="demo-banner hidden" id="demoBanner">
-      <div class="demo-banner-text">
-        <span class="demo-tag">DỮ LIỆU MẪU</span>
-        <span>Đang hiển thị danh sách Gmail minh họa để bạn dễ hình dung. Toàn bộ thay đổi của bạn được lưu tự động trên trình duyệt này.</span>
-      </div>
-      <button type="button" class="btn btn-sm btn-ghost-danger" id="btnClearDemo">Xóa dữ liệu mẫu để nhập mới</button>
-    </div>
 
     <!-- Filter & Search Toolbar -->
     <section class="toolbar" aria-label="Tìm kiếm và lọc tài khoản">
@@ -69,12 +57,16 @@
         <div class="toolbar-title-group">
           <div class="toolbar-title">
             <span class="mono-prefix">&gt;_</span>
-            <span>DANH SÁCH TÀI KHOẢN GMAIL</span>
+            <span>TRA CỨU TÀI KHOẢN GMAIL</span>
           </div>
           <span class="toolbar-count" id="visibleCount">0 tài khoản đang hiển thị</span>
         </div>
 
         <div class="toolbar-controls">
+          <select id="customerFilter" class="select-control" aria-label="Lọc theo khách hàng">
+            <option value="all">Tất cả khách hàng</option>
+          </select>
+
           <div class="search-box">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
@@ -83,7 +75,7 @@
             <input
               type="text"
               id="searchInput"
-              placeholder="Tìm email, mã đơn hoặc ghi chú..."
+              placeholder="Tìm email, mã đơn hoặc tên khách..."
               autocomplete="off"
             />
             <button type="button" class="search-clear hidden" id="btnClearSearch" title="Xóa từ khóa">&times;</button>
@@ -91,7 +83,7 @@
 
           <div class="sort-group" role="group" aria-label="Sắp xếp">
             <button type="button" class="sort-btn active" data-sort="soonest">SẮP ĐẾN HẠN</button>
-            <button type="button" class="sort-btn" data-sort="newest">MỚI THÊM NHẤT</button>
+            <button type="button" class="sort-btn" data-sort="newest">MỚI NHẤT</button>
           </div>
         </div>
       </div>
@@ -99,9 +91,9 @@
       <div class="filter-pills" id="statusFilterGroup" role="tablist" aria-label="Lọc theo trạng thái">
         <button type="button" class="filter-pill active" data-filter="all">Tất cả <span class="pill-count" data-count="all">0</span></button>
         <button type="button" class="filter-pill" data-filter="urgent">Cần xử lý (&lt; 24h) <span class="pill-count" data-count="urgent">0</span></button>
-        <button type="button" class="filter-pill" data-filter="soon">Sắp hết hạn (1–3 ngày) <span class="pill-count" data-count="soon">0</span></button>
-        <button type="button" class="filter-pill" data-filter="safe">Còn hạn (&gt; 3 ngày) <span class="pill-count" data-count="safe">0</span></button>
-        <button type="button" class="filter-pill" data-filter="expired">Đã quá hạn <span class="pill-count" data-count="expired">0</span></button>
+        <button type="button" class="filter-pill" data-filter="soon">Sắp hết hạn (1–2 ngày) <span class="pill-count" data-count="soon">0</span></button>
+        <button type="button" class="filter-pill" data-filter="safe">Còn hạn (&ge; 3 ngày) <span class="pill-count" data-count="safe">0</span></button>
+        <button type="button" class="filter-pill" data-filter="expired">Đã hết hạn <span class="pill-count" data-count="expired">0</span></button>
       </div>
     </section>
 
@@ -111,214 +103,83 @@
 
       <div class="empty-state hidden" id="emptyState">
         <div class="empty-icon">✉</div>
-        <h3>Chưa có tài khoản Gmail nào khớp điều kiện</h3>
-        <p id="emptyMessage">Hãy bấm "+ Thêm Gmail" hoặc "Nhập nhanh" để bắt đầu ghi chú thời hạn từng tài khoản.</p>
-        <button type="button" class="btn btn-primary" id="btnEmptyAdd">+ Thêm Gmail đầu tiên</button>
+        <h3>Không tìm thấy tài khoản Gmail phù hợp</h3>
+        <p id="emptyMessage">Hãy thử xóa bộ lọc hoặc nhập email/mã đơn khác để tra cứu.</p>
       </div>
     </main>
 
     <footer class="app-footer">
-      <span>Dữ liệu được lưu cục bộ an toàn trên trình duyệt của bạn (localStorage) — Nên sao lưu file JSON định kỳ nếu đổi máy.</span>
+      <span>Trang tra cứu thời hạn dành cho Khách hàng · Bấm "Yêu cầu gia hạn" trên thẻ khi cần gia hạn thêm ngày.</span>
       <span id="footerClock">--:--:--</span>
     </footer>
   </div>
 
-  <!-- Modal: Add / Edit Account -->
-  <div class="modal-backdrop hidden" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="accountModalTitle">Thêm tài khoản Gmail</h2>
-        <button type="button" class="modal-close" data-close="accountModal" aria-label="Đóng">&times;</button>
-      </div>
-      <form id="accountForm">
-        <input type="hidden" id="fieldId" />
-        <div class="form-grid">
-          <div class="form-group form-span-2">
-            <label for="fieldEmail">Địa chỉ Email sử dụng <span class="req">*</span></label>
-            <input type="email" id="fieldEmail" placeholder="vd: nguyenvana@gmail.com" required />
-          </div>
-
-          <div class="form-group">
-            <label for="fieldDays">Số ngày hạn còn lại</label>
-            <input type="number" id="fieldDays" min="0" max="3650" step="1" placeholder="vd: 30" />
-            <div class="quick-days" id="quickAddDays">
-              <button type="button" class="chip-btn" data-days="7">7 ngày</button>
-              <button type="button" class="chip-btn" data-days="15">15 ngày</button>
-              <button type="button" class="chip-btn" data-days="30">30 ngày</button>
-              <button type="button" class="chip-btn" data-days="90">90 ngày</button>
-              <button type="button" class="chip-btn" data-days="365">1 năm</button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="fieldExpiresAt">Hoặc chọn ngày giờ hết hạn <span class="req">*</span></label>
-            <input type="datetime-local" id="fieldExpiresAt" required />
-            <small class="hint-text">Tự động đồng bộ với số ngày ở ô bên cạnh</small>
-          </div>
-
-          <div class="form-group">
-            <label for="fieldTotalDays">Tổng chu kỳ gói (ngày)</label>
-            <input type="number" id="fieldTotalDays" min="1" max="3650" value="30" required />
-            <small class="hint-text">Dùng để tính thanh % thời hạn còn lại</small>
-          </div>
-
-          <div class="form-group">
-            <label for="fieldOrderCode">Mã đơn / Nhóm</label>
-            <input type="text" id="fieldOrderCode" placeholder="vd: #1055192 hoặc Team A" />
-          </div>
-
-          <div class="form-group form-span-2">
-            <label for="fieldNote">Ghi chú (nốt khách hàng, gói dịch vụ, lưu ý...)</label>
-            <textarea id="fieldNote" rows="3" placeholder="vd: Khách anh Minh - ChatGPT Plus gia hạn ngày 02 hàng tháng..."></textarea>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close="accountModal">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="btnSaveAccount">Lưu tài khoản</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal: Quick Renew -->
-  <div class="modal-backdrop hidden" id="renewModal" role="dialog" aria-modal="true" aria-labelledby="renewModalTitle">
+  <!-- Modal: Customer Renewal Request -->
+  <div class="modal-backdrop hidden" id="requestModal" role="dialog" aria-modal="true" aria-labelledby="requestModalTitle">
     <div class="modal-card modal-sm">
       <div class="modal-header">
-        <h2 id="renewModalTitle">Gia hạn tài khoản</h2>
-        <button type="button" class="modal-close" data-close="renewModal" aria-label="Đóng">&times;</button>
+        <h2 id="requestModalTitle">Gửi yêu cầu gia hạn Gmail</h2>
+        <button type="button" class="modal-close" data-close="requestModal" aria-label="Đóng">&times;</button>
       </div>
-      <form id="renewForm">
-        <input type="hidden" id="renewId" />
+      <form id="requestForm">
+        <input type="hidden" id="reqAccountId" />
         <div class="renew-target">
-          <span class="renew-label">Tài khoản đang chọn</span>
-          <strong id="renewEmailDisplay">—</strong>
-          <span class="renew-current" id="renewCurrentExpiry">Hết hạn hiện tại: —</span>
+          <span class="renew-label">Tài khoản cần gia hạn</span>
+          <strong id="reqEmailDisplay">—</strong>
+          <span class="renew-current" id="reqCurrentInfo">Khách hàng: —</span>
         </div>
 
         <div class="form-group">
-          <label>Chọn nhanh số ngày gia hạn thêm</label>
-          <div class="quick-days" id="quickRenewDays">
+          <label>Chọn gói thời hạn muốn gia hạn</label>
+          <div class="quick-days" id="quickReqDays">
             <button type="button" class="chip-btn" data-days="7">+7 ngày</button>
             <button type="button" class="chip-btn" data-days="15">+15 ngày</button>
             <button type="button" class="chip-btn active" data-days="30">+30 ngày</button>
-            <button type="button" class="chip-btn" data-days="60">+60 ngày</button>
             <button type="button" class="chip-btn" data-days="90">+90 ngày</button>
-            <button type="button" class="chip-btn" data-days="365">+365 ngày</button>
+            <button type="button" class="chip-btn" data-days="365">+1 năm</button>
           </div>
         </div>
 
         <div class="form-grid">
           <div class="form-group">
-            <label for="renewDaysInput">Số ngày cộng thêm</label>
-            <input type="number" id="renewDaysInput" min="1" max="3650" value="30" required />
+            <label for="reqDaysInput">Số ngày muốn thêm</label>
+            <input type="number" id="reqDaysInput" min="1" max="3650" value="30" required />
           </div>
           <div class="form-group">
-            <label for="renewMode">Tính mốc từ</label>
-            <select id="renewMode">
-              <option value="extend">Cộng tiếp vào hạn cũ (nếu chưa quá hạn)</option>
-              <option value="from_now">Tính mới kể từ bây giờ</option>
-            </select>
+            <label for="reqContact">Zalo / SĐT / Telegram liên hệ</label>
+            <input type="text" id="reqContact" placeholder="vd: Zalo 0901..." required />
           </div>
           <div class="form-group form-span-2">
-            <label for="renewOrderCode">Cập nhật mã đơn (nếu có đơn mới)</label>
-            <input type="text" id="renewOrderCode" placeholder="Giữ nguyên nếu để trống" />
+            <label for="reqNote">Ghi chú gửi Admin</label>
+            <textarea id="reqNote" rows="3" placeholder="vd: Mình đã chuyển khoản gia hạn tháng mới, nhờ duyệt giúp..."></textarea>
           </div>
-          <div class="form-group form-span-2">
-            <label for="renewNote">Ghi chú gia hạn</label>
-            <input type="text" id="renewNote" placeholder="vd: Đã thu tiền gia hạn tháng mới" />
-          </div>
-        </div>
-
-        <div class="renew-preview" id="renewPreview">
-          Hạn mới dự kiến: <strong>—</strong>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close="renewModal">Đóng</button>
-          <button type="submit" class="btn btn-accent">Xác nhận gia hạn</button>
+          <button type="button" class="btn btn-outline" data-close="requestModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Gửi yêu cầu gia hạn</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal: Bulk Import -->
-  <div class="modal-backdrop hidden" id="bulkModal" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+  <!-- Modal: Customer Submitted Requests List -->
+  <div class="modal-backdrop hidden" id="myRequestsModal" role="dialog" aria-modal="true" aria-labelledby="myRequestsTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="bulkModalTitle">Nhập nhanh nhiều Gmail cùng lúc</h2>
-        <button type="button" class="modal-close" data-close="bulkModal" aria-label="Đóng">&times;</button>
+        <h2 id="myRequestsTitle">Trạng thái yêu cầu gia hạn đã gửi</h2>
+        <button type="button" class="modal-close" data-close="myRequestsModal" aria-label="Đóng">&times;</button>
       </div>
-      <form id="bulkForm">
-        <div class="form-group">
-          <label for="bulkDefaultDays">Số ngày mặc định nếu dòng chỉ có Email</label>
-          <input type="number" id="bulkDefaultDays" min="1" max="3650" value="30" />
-        </div>
-        <div class="form-group">
-          <label for="bulkText">Dán danh sách (mỗi dòng 1 tài khoản)</label>
-          <textarea
-            id="bulkText"
-            rows="8"
-            placeholder="Định dạng hỗ trợ:&#10;songthao7188@gmail.com | 3 | #1055192 | Khách A&#10;minhhuyne024@gmail.com | 15 | #1056337 | Canva Pro&#10;huyvnhp84@gmail.com"
-          ></textarea>
-          <small class="hint-text">Cấu trúc: <code>email | số ngày | mã đơn | ghi chú</code> (phân cách bằng dấu <code>|</code> hoặc <code>;</code>; có thể chỉ ghi email).</small>
-        </div>
-        <div class="bulk-summary" id="bulkSummary">Chưa có dòng hợp lệ nào.</div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close="bulkModal">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="btnBulkSubmit">Thêm vào danh sách</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal: Renewal History -->
-  <div class="modal-backdrop hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="historyModalTitle">Lịch sử gia hạn &amp; thao tác</h2>
-        <button type="button" class="modal-close" data-close="historyModal" aria-label="Đóng">&times;</button>
-      </div>
-      <div class="history-list" id="historyList"></div>
+      <div class="history-list" id="myRequestsList"></div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-ghost-danger" id="btnClearHistory">Xóa lịch sử</button>
-        <button type="button" class="btn btn-outline" data-close="historyModal">Đóng</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Backup Export / Import -->
-  <div class="modal-backdrop hidden" id="backupModal" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h2 id="backupModalTitle">Sao lưu &amp; Khôi phục dữ liệu</h2>
-        <button type="button" class="modal-close" data-close="backupModal" aria-label="Đóng">&times;</button>
-      </div>
-      <div class="backup-stack">
-        <div class="backup-box">
-          <h3>Xuất dữ liệu ra file</h3>
-          <p>Tải xuống toàn bộ danh sách Gmail, số ngày hạn, mã đơn và ghi chú để lưu dự phòng hoặc mở sang máy khác.</p>
-          <div class="backup-btns">
-            <button type="button" class="btn btn-primary" id="btnExportJson">Tải file JSON</button>
-            <button type="button" class="btn btn-outline" id="btnExportCsv">Tải bảng CSV (Excel)</button>
-          </div>
-        </div>
-
-        <div class="backup-box">
-          <h3>Khôi phục từ file JSON</h3>
-          <p>Chọn file <code>.json</code> đã xuất trước đó để nạp lại toàn bộ dữ liệu.</p>
-          <input type="file" id="importFileInput" accept=".json,application/json" class="file-input" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline" data-close="backupModal">Đóng</button>
+        <button type="button" class="btn btn-outline" data-close="myRequestsModal">Đóng</button>
       </div>
     </div>
   </div>
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=1.0.0"></script>
-  <script src="js/app.js?v=1.0.0"></script>
+  <script src="js/store.js?v=2.0.0"></script>
+  <script src="js/app.js?v=2.0.0"></script>
 </body>
 </html>
