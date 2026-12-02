@@ -10,7 +10,7 @@
   const CUSTOMERS_KEY = "gmail_expiry_tracker_customers_v2";
   const REQUESTS_KEY = "gmail_expiry_tracker_requests_v2";
   const HISTORY_KEY = "gmail_expiry_tracker_history_v1";
-  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v4";
+  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v5";
   const ADMIN_CONFIG_KEY = "gmail_expiry_tracker_admin_cfg_v3";
   const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
@@ -57,50 +57,50 @@
     const now = Date.now();
     return [
       {
-        id: "cust_thao",
-        name: "Chị Thảo",
+        id: "cust_nguyenvana",
+        name: "Nguyễn Văn A",
         tier: "retail",
-        username: "chithao",
+        username: "nguyenvana",
         password: "123456",
-        contact: "0901 234 567",
+        contact: "0900 111 222",
         channel: "Zalo",
-        note: "Khách lẻ VIP - Dùng ChatGPT Plus gia hạn ngày 02 hàng tháng",
+        note: "Khách lẻ mẫu - Gói gia hạn định kỳ hàng tháng",
         createdAt: now - 30 * DAY_MS,
         isDemo: true,
       },
       {
-        id: "cust_hoang",
-        name: "Team Hoang",
+        id: "cust_ctvmau01",
+        name: "CTV Mẫu 01",
         tier: "ctv",
-        username: "teamhoang",
+        username: "ctvmau01",
         password: "123456",
-        contact: "@teamhoang (ID: 8013015067)",
-        channel: "Telegram",
-        note: "CTV (Cộng tác viên) - Giá sỉ cho nhiều Gmail thiết kế & AI",
+        contact: "0900 333 444",
+        channel: "Zalo",
+        note: "Cộng tác viên mẫu - Áp dụng bảng giá đại lý",
         createdAt: now - 28 * DAY_MS,
         isDemo: true,
       },
       {
-        id: "cust_huy",
-        name: "Anh Huy",
+        id: "cust_tranthib",
+        name: "Trần Thị B",
         tier: "retail",
-        username: "anhhuy",
+        username: "tranthib",
         password: "123456",
-        contact: "0988 456 789",
+        contact: "0900 555 666",
         channel: "Zalo",
-        note: "Khách lẻ - Gia hạn định kỳ 30 ngày",
+        note: "Khách lẻ mẫu - Gia hạn gói 30 ngày",
         createdAt: now - 26 * DAY_MS,
         isDemo: true,
       },
       {
-        id: "cust_media",
-        name: "Team Media",
+        id: "cust_ctvmau02",
+        name: "CTV Mẫu 02",
         tier: "ctv",
-        username: "teammedia",
+        username: "ctvmau02",
         password: "123456",
-        contact: "media.agency@gmail.com",
+        contact: "ctvmau02@gmail.com",
         channel: "Email / Zalo",
-        note: "CTV truyền thông - Giá đại lý kỳ tiếp theo",
+        note: "Cộng tác viên mẫu - Quản lý nhiều tài khoản",
         createdAt: now - 20 * DAY_MS,
         isDemo: true,
       },
@@ -115,25 +115,25 @@
     return [
       {
         id: "demo_1",
-        email: "songthao7188@gmail.com",
-        customerId: "cust_thao",
-        customerName: "Chị Thảo",
-        expiresAt: now + 1 * hour + 7 * min + 56 * 1000,
+        email: "nguyenvana@gmail.com",
+        customerId: "cust_nguyenvana",
+        customerName: "Nguyễn Văn A",
+        expiresAt: now + 1 * hour + 12 * min + 30 * 1000,
         totalDays: 30,
-        orderCode: "#1055192",
-        note: "ChatGPT Plus - Nhắc gia hạn trước 15h",
-        internalNote: "Đã gửi tin nhắn nhắc Zalo lúc sáng",
+        orderCode: "#100101",
+        note: "Tài khoản mẫu 1 - Sắp hết hạn trong ngày",
+        internalNote: "Ghi chú nội bộ mẫu",
         createdAt: now - 29 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_2",
-        email: "minhhuyne024@gmail.com",
-        customerId: "cust_huy",
-        customerName: "Anh Huy",
-        expiresAt: now + 1 * DAY_MS + 3 * hour + 36 * min,
+        email: "tranthib.01@gmail.com",
+        customerId: "cust_tranthib",
+        customerName: "Trần Thị B",
+        expiresAt: now + 1 * DAY_MS + 4 * hour + 20 * min,
         totalDays: 30,
-        orderCode: "#1056337",
+        orderCode: "#100102",
         note: "Gói tháng 30 ngày",
         internalNote: "",
         createdAt: now - 28 * DAY_MS,
@@ -141,78 +141,78 @@
       },
       {
         id: "demo_3",
-        email: "huyvnhp84@gmail.com",
-        customerId: "cust_huy",
-        customerName: "Anh Huy",
-        expiresAt: now + 2 * DAY_MS + 3 * hour + 26 * min,
+        email: "tranthib.02@gmail.com",
+        customerId: "cust_tranthib",
+        customerName: "Trần Thị B",
+        expiresAt: now + 2 * DAY_MS + 3 * hour + 15 * min,
         totalDays: 30,
-        orderCode: "#1057323",
-        note: "Canva Pro / Drive 2TB - Gia hạn tự động",
-        internalNote: "Gói combo giảm 10%",
+        orderCode: "#100103",
+        note: "Gói Drive / AI định kỳ",
+        internalNote: "",
         createdAt: now - 27 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_4",
-        email: "amberjessica.atx@gmail.com",
-        customerId: "cust_hoang",
-        customerName: "Team Hoang",
-        expiresAt: now + 2 * DAY_MS + 6 * hour + 35 * min,
+        email: "ctv01.khach1@gmail.com",
+        customerId: "cust_ctvmau01",
+        customerName: "CTV Mẫu 01",
+        expiresAt: now + 2 * DAY_MS + 6 * hour + 40 * min,
         totalDays: 30,
-        orderCode: "#1057486",
-        note: "Team Design - Cần xác nhận trước khi hết hạn",
+        orderCode: "#100104",
+        note: "Nhánh CTV - Cần xác nhận trước khi hết hạn",
         internalNote: "",
         createdAt: now - 26 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_5",
-        email: "laicham.kt@gmail.com",
-        customerId: "cust_hoang",
-        customerName: "Team Hoang",
-        expiresAt: now + 2 * DAY_MS + 20 * hour + 34 * min,
+        email: "ctv01.khach2@gmail.com",
+        customerId: "cust_ctvmau01",
+        customerName: "CTV Mẫu 01",
+        expiresAt: now + 2 * DAY_MS + 20 * hour + 10 * min,
         totalDays: 30,
-        orderCode: "#1057901",
-        note: "Kế toán công ty - Gói tháng",
+        orderCode: "#100105",
+        note: "Nhánh CTV - Gói tháng 30 ngày",
         internalNote: "",
         createdAt: now - 25 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_6",
-        email: "thaoho.pr@gmail.com",
-        customerId: "cust_media",
-        customerName: "Team Media",
-        expiresAt: now + 3 * DAY_MS + 3 * hour + 10 * min,
+        email: "ctv02.user1@gmail.com",
+        customerId: "cust_ctvmau02",
+        customerName: "CTV Mẫu 02",
+        expiresAt: now + 5 * DAY_MS + 3 * hour + 10 * min,
         totalDays: 30,
-        orderCode: "#1058112",
-        note: "Đã thanh toán cọc kỳ sau",
-        internalNote: "Gia hạn ngay khi đến hạn",
+        orderCode: "#100106",
+        note: "Đã thanh toán kỳ tiếp theo",
+        internalNote: "",
         createdAt: now - 24 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_7",
-        email: "nguyenminh.dev99@gmail.com",
-        customerId: "cust_hoang",
-        customerName: "Team Hoang",
+        email: "ctv01.khach3@gmail.com",
+        customerId: "cust_ctvmau01",
+        customerName: "CTV Mẫu 01",
         expiresAt: now + 14 * DAY_MS + 8 * hour + 20 * min,
         totalDays: 30,
-        orderCode: "#1059210",
-        note: "Gói Cursor Pro / Copilot",
+        orderCode: "#100107",
+        note: "Gói dài hạn CTV",
         internalNote: "",
         createdAt: now - 16 * DAY_MS,
         isDemo: true,
       },
       {
         id: "demo_8",
-        email: "quangminh.studio@gmail.com",
-        customerId: "cust_media",
-        customerName: "Team Media",
+        email: "ctv02.user2@gmail.com",
+        customerId: "cust_ctvmau02",
+        customerName: "CTV Mẫu 02",
         expiresAt: now + 26 * DAY_MS + 11 * hour + 45 * min,
         totalDays: 30,
-        orderCode: "#1060045",
-        note: "Khách Studio - Gia hạn ngày 28 vừa rồi",
+        orderCode: "#100108",
+        note: "Tài khoản mới kích hoạt",
         internalNote: "",
         createdAt: now - 4 * DAY_MS,
         isDemo: true,
@@ -226,11 +226,13 @@
       {
         id: "req_demo_1",
         accountId: "demo_1",
-        email: "songthao7188@gmail.com",
-        customerName: "Chị Thảo",
+        email: "nguyenvana@gmail.com",
+        customerName: "Nguyễn Văn A",
+        tier: "retail",
         requestedDays: 30,
-        contactInfo: "Zalo 0901 234 567",
-        note: "Nhờ shop gia hạn thêm 1 tháng, mình vừa chuyển khoản nhé.",
+        estimatedPrice: 100000,
+        contactInfo: "Zalo 0900 111 222",
+        note: "Yêu cầu gia hạn mẫu 30 ngày.",
         status: "pending",
         createdAt: now - 25 * 60 * 1000,
         isDemo: true,
@@ -260,50 +262,30 @@
       );
     }
 
-    if (schemaVer !== "4") {
-      // Upgrade existing customers with branch username, password & tier ('ctv' vs 'retail')
-      const defaultCreds = {
-        cust_thao: { username: "chithao", password: "123456", tier: "retail" },
-        cust_hoang: { username: "teamhoang", password: "123456", tier: "ctv" },
-        cust_huy: { username: "anhhuy", password: "123456", tier: "retail" },
-        cust_media: { username: "teammedia", password: "123456", tier: "ctv" },
-      };
+    if (schemaVer !== "5") {
+      // Replace old demo seeds cleanly while keeping any real user-created items
+      const oldDemoCustIds = new Set(["cust_thao", "cust_hoang", "cust_huy", "cust_media"]);
+      const customCustomers = safeParseArray(localStorage.getItem(CUSTOMERS_KEY)).filter(
+        (c) => !c.isDemo && !oldDemoCustIds.has(c.id)
+      );
+      const customAccounts = safeParseArray(localStorage.getItem(ACCOUNTS_KEY)).filter(
+        (a) => !a.isDemo && !String(a.id || "").startsWith("demo_")
+      );
+      const customRequests = safeParseArray(localStorage.getItem(REQUESTS_KEY)).filter(
+        (r) => !r.isDemo && r.id !== "req_demo_1"
+      );
 
-      const customers = safeParseArray(localStorage.getItem(CUSTOMERS_KEY)).map((c) => {
-        const preset = defaultCreds[c.id];
-        return {
-          ...c,
-          tier: c.tier || (preset ? preset.tier : "retail"),
-          username: c.username || (preset ? preset.username : slugifyUsername(c.name)),
-          password: c.password || (preset ? preset.password : "123456"),
-        };
-      });
-      saveCustomers(customers);
+      saveCustomers(customCustomers.concat(createSeedCustomers()));
+      saveAccounts(customAccounts.concat(createSeedAccounts()));
+      saveRequests(customRequests.concat(createSeedRequests()));
 
-      // Ensure accounts have customerName
-      const defaultCustMap = {
-        demo_1: { customerId: "cust_thao", customerName: "Chị Thảo" },
-        demo_2: { customerId: "cust_huy", customerName: "Anh Huy" },
-        demo_3: { customerId: "cust_huy", customerName: "Anh Huy" },
-        demo_4: { customerId: "cust_hoang", customerName: "Team Hoang" },
-        demo_5: { customerId: "cust_hoang", customerName: "Team Hoang" },
-        demo_6: { customerId: "cust_media", customerName: "Team Media" },
-        demo_7: { customerId: "cust_hoang", customerName: "Team Hoang" },
-        demo_8: { customerId: "cust_media", customerName: "Team Media" },
-      };
+      // Clear stale customer session if pointing to removed demo customer/email
+      const curSess = safeParse(localStorage.getItem(CUSTOMER_SESSION_KEY), null);
+      if (curSess && (oldDemoCustIds.has(curSess.customerId) || String(curSess.email || "").includes("songthao"))) {
+        localStorage.removeItem(CUSTOMER_SESSION_KEY);
+      }
 
-      const accounts = safeParseArray(localStorage.getItem(ACCOUNTS_KEY)).map((a) => {
-        if (a.customerName) return a;
-        const m = defaultCustMap[a.id];
-        return {
-          ...a,
-          customerId: m ? m.customerId : "",
-          customerName: m ? m.customerName : "Khách lẻ",
-          internalNote: a.internalNote || "",
-        };
-      });
-      saveAccounts(accounts);
-      localStorage.setItem(SCHEMA_KEY, "4");
+      localStorage.setItem(SCHEMA_KEY, "5");
     }
   }
 
