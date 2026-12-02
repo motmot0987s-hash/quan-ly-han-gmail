@@ -3,92 +3,154 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thời Hạn Tài Khoản Gmail — Tra Cứu &amp; Gia Hạn</title>
+  <title>Thời Hạn Tài Khoản Gmail — Tra Cứu &amp; Phân Nhánh Khách Hàng</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=2.0.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.0.0" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Customer Header -->
+  <!-- Customer Gate (Branch Login OR Exact Gmail Check) -->
+  <section class="gate-wrapper" id="customerGateView">
+    <div class="portal-topbar">
+      <div class="portal-brand">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>THỜI HẠN TÀI KHOẢN GMAIL</span>
+      </div>
+      <a href="admin.html" class="btn btn-outline btn-link-external">Quản trị Admin &rarr;</a>
+    </div>
+
+    <div class="gate-center">
+      <div class="gate-card">
+        <div class="brand-badge">CỔNG KHÁCH HÀNG PHÂN NHÁNH</div>
+        <h1>Kiểm tra thời hạn Gmail</h1>
+        <p class="gate-sub">
+          Mỗi khách hàng chỉ xem được đúng các Gmail thuộc nhánh của mình hoặc tra cứu theo từng Gmail riêng lẻ.
+        </p>
+
+        <div class="gate-mode-tabs" role="tablist">
+          <button type="button" class="gate-mode-btn active" data-gate-mode="branch">
+            Đăng nhập Nhánh Khách
+          </button>
+          <button type="button" class="gate-mode-btn" data-gate-mode="email">
+            Check nhanh theo Gmail
+          </button>
+        </div>
+
+        <div class="login-error hidden" id="gateError"></div>
+
+        <!-- Mode A: Customer Branch Login -->
+        <form id="branchLoginForm">
+          <div class="form-group">
+            <label for="custLoginUser">Tài khoản nhánh (hoặc Gmail của bạn)</label>
+            <input type="text" id="custLoginUser" placeholder="vd: teamhoang hoặc chithao" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="custLoginPass">Mật khẩu khách hàng</label>
+            <input type="password" id="custLoginPass" placeholder="••••••" required autocomplete="current-password" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">
+            Xem danh sách Gmail của tôi
+          </button>
+
+          <div class="demo-shortcuts hidden" id="demoBranchShortcuts">
+            <span class="demo-shortcuts-label">Thử nhanh các nhánh mẫu (mật khẩu mặc định: <code>123456</code>):</span>
+            <div class="quick-days" id="demoBranchButtons"></div>
+          </div>
+        </form>
+
+        <!-- Mode B: Exact Gmail Check -->
+        <form id="emailCheckForm" class="hidden">
+          <div class="form-group">
+            <label for="checkExactEmail">Nhập chính xác địa chỉ Gmail cần kiểm tra</label>
+            <input type="email" id="checkExactEmail" placeholder="vd: songthao7188@gmail.com" required />
+            <small class="hint-text">Chỉ hiển thị đúng Gmail bạn nhập để bảo mật thông tin khách khác.</small>
+          </div>
+          <button type="submit" class="btn btn-accent" style="width:100%;">
+            Kiểm tra thời hạn Gmail này
+          </button>
+
+          <div class="demo-shortcuts hidden" id="demoEmailShortcuts">
+            <span class="demo-shortcuts-label">Thử check nhanh Gmail mẫu:</span>
+            <div class="quick-days" id="demoEmailButtons"></div>
+          </div>
+        </form>
+
+        <div class="login-footer-link">
+          Bạn là chủ hệ thống? <a href="admin.html">Đăng nhập trang Admin đầy đủ quyền &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Customer Scoped Dashboard -->
+  <div class="app-shell hidden" id="customerDashView">
     <header class="top-header">
       <div class="header-left">
         <div class="brand-badge">
           <span class="pulse-dot" aria-hidden="true"></span>
-          CỔNG THEO DÕI THỜI HẠN GMAIL
+          NHÁNH KHÁCH HÀNG RIÊNG BIỆT
         </div>
         <h1>THỜI HẠN TÀI KHOẢN</h1>
-        <p class="header-subtitle" id="headerSubtitle">
-          Đang tải danh sách tài khoản...
-        </p>
+        <p class="header-subtitle" id="headerSubtitle">Đang tải tài khoản...</p>
       </div>
 
       <div class="header-right">
-        <div class="kpi-strip" id="kpiStrip">
-          <div class="kpi-chip kpi-total">
-            <span class="kpi-label">Đang theo dõi</span>
-            <strong class="kpi-val" id="kpiTotal">0</strong>
+        <div class="branch-badge-box">
+          <div>
+            <div class="branch-title" id="sessionModeLabel">TÀI KHOẢN KHÁCH HÀNG</div>
+            <strong id="sessionDisplayName">—</strong>
           </div>
-          <div class="kpi-chip kpi-urgent">
-            <span class="kpi-label">Cần gia hạn</span>
-            <strong class="kpi-val" id="kpiUrgent">0</strong>
-          </div>
-          <div class="kpi-chip kpi-soon">
-            <span class="kpi-label">Sắp hết hạn</span>
-            <strong class="kpi-val" id="kpiSoon">0</strong>
-          </div>
-          <div class="kpi-chip kpi-safe">
-            <span class="kpi-label">Còn hạn</span>
-            <strong class="kpi-val" id="kpiSafe">0</strong>
+          <div class="kpi-strip">
+            <div class="kpi-chip kpi-total">
+              <span class="kpi-label">Gmail</span>
+              <strong class="kpi-val" id="kpiTotal">0</strong>
+            </div>
+            <div class="kpi-chip kpi-urgent">
+              <span class="kpi-label">Cần gia hạn</span>
+              <strong class="kpi-val" id="kpiUrgent">0</strong>
+            </div>
           </div>
         </div>
 
         <div class="header-actions">
           <button type="button" class="btn btn-outline" id="btnMyRequests">Yêu cầu đã gửi (<span id="myReqCount">0</span>)</button>
-          <button type="button" class="btn btn-accent" id="btnRefreshNow" title="Làm mới ngay">Cập nhật</button>
+          <button type="button" class="btn btn-accent" id="btnRefreshNow">Cập nhật</button>
+          <a href="admin.html" class="btn btn-outline btn-link-external">Admin &rarr;</a>
+          <button type="button" class="btn btn-ghost-danger" id="btnCustLogout">Đổi nhánh / Thoát</button>
         </div>
       </div>
     </header>
 
-    <!-- Filter & Search Toolbar -->
+    <!-- Toolbar -->
     <section class="toolbar" aria-label="Tìm kiếm và lọc tài khoản">
       <div class="toolbar-top">
         <div class="toolbar-title-group">
           <div class="toolbar-title">
             <span class="mono-prefix">&gt;_</span>
-            <span>TRA CỨU TÀI KHOẢN GMAIL</span>
+            <span>DANH SÁCH GMAIL THUỘC NHÁNH CỦA BẠN</span>
           </div>
           <span class="toolbar-count" id="visibleCount">0 tài khoản đang hiển thị</span>
         </div>
 
         <div class="toolbar-controls">
-          <select id="customerFilter" class="select-control" aria-label="Lọc theo khách hàng">
-            <option value="all">Tất cả khách hàng</option>
-          </select>
-
           <div class="search-box">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input
-              type="text"
-              id="searchInput"
-              placeholder="Tìm email, mã đơn hoặc tên khách..."
-              autocomplete="off"
-            />
+            <input type="text" id="searchInput" placeholder="Tìm trong các Gmail của bạn..." autocomplete="off" />
             <button type="button" class="search-clear hidden" id="btnClearSearch" title="Xóa từ khóa">&times;</button>
           </div>
 
-          <div class="sort-group" role="group" aria-label="Sắp xếp">
+          <div class="sort-group">
             <button type="button" class="sort-btn active" data-sort="soonest">SẮP ĐẾN HẠN</button>
             <button type="button" class="sort-btn" data-sort="newest">MỚI NHẤT</button>
           </div>
         </div>
       </div>
 
-      <div class="filter-pills" id="statusFilterGroup" role="tablist" aria-label="Lọc theo trạng thái">
+      <div class="filter-pills" id="statusFilterGroup">
         <button type="button" class="filter-pill active" data-filter="all">Tất cả <span class="pill-count" data-count="all">0</span></button>
         <button type="button" class="filter-pill" data-filter="urgent">Cần xử lý (&lt; 24h) <span class="pill-count" data-count="urgent">0</span></button>
         <button type="button" class="filter-pill" data-filter="soon">Sắp hết hạn (1–2 ngày) <span class="pill-count" data-count="soon">0</span></button>
@@ -97,19 +159,17 @@
       </div>
     </section>
 
-    <!-- Main Cards Grid -->
     <main>
       <div class="cards-grid" id="cardsGrid"></div>
-
       <div class="empty-state hidden" id="emptyState">
         <div class="empty-icon">✉</div>
-        <h3>Không tìm thấy tài khoản Gmail phù hợp</h3>
-        <p id="emptyMessage">Hãy thử xóa bộ lọc hoặc nhập email/mã đơn khác để tra cứu.</p>
+        <h3>Chưa có Gmail nào trong nhánh này</h3>
+        <p>Liên hệ Admin để được gán thêm Gmail vào nhánh của bạn hoặc thử xóa bộ lọc tìm kiếm.</p>
       </div>
     </main>
 
     <footer class="app-footer">
-      <span>Trang tra cứu thời hạn dành cho Khách hàng · Bấm "Yêu cầu gia hạn" trên thẻ khi cần gia hạn thêm ngày.</span>
+      <span>Chế độ Khách hàng phân nhánh (chỉ xem &amp; gửi yêu cầu gia hạn — không chỉnh sửa dữ liệu gốc).</span>
       <span id="footerClock">--:--:--</span>
     </footer>
   </div>
@@ -119,7 +179,7 @@
     <div class="modal-card modal-sm">
       <div class="modal-header">
         <h2 id="requestModalTitle">Gửi yêu cầu gia hạn Gmail</h2>
-        <button type="button" class="modal-close" data-close="requestModal" aria-label="Đóng">&times;</button>
+        <button type="button" class="modal-close" data-close="requestModal">&times;</button>
       </div>
       <form id="requestForm">
         <input type="hidden" id="reqAccountId" />
@@ -167,8 +227,8 @@
   <div class="modal-backdrop hidden" id="myRequestsModal" role="dialog" aria-modal="true" aria-labelledby="myRequestsTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="myRequestsTitle">Trạng thái yêu cầu gia hạn đã gửi</h2>
-        <button type="button" class="modal-close" data-close="myRequestsModal" aria-label="Đóng">&times;</button>
+        <h2 id="myRequestsTitle">Yêu cầu gia hạn của nhánh này</h2>
+        <button type="button" class="modal-close" data-close="myRequestsModal">&times;</button>
       </div>
       <div class="history-list" id="myRequestsList"></div>
       <div class="modal-footer">
@@ -179,7 +239,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=2.0.0"></script>
-  <script src="js/app.js?v=2.0.0"></script>
+  <script src="js/store.js?v=3.0.0"></script>
+  <script src="js/app.js?v=3.0.0"></script>
 </body>
 </html>

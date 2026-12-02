@@ -1,6 +1,7 @@
 /**
  * Customer Portal Controller (index.html)
- * Clean read + lookup + live countdown + renewal request workflow.
+ * Supports branch login (username/password) OR exact single-Gmail lookup so each customer
+ * only sees their own branch's Gmail expirations, plus live countdown & renewal requests.
  */
 (function () {
   "use strict";
@@ -8,8 +9,8 @@
   const Store = window.GmailStore;
 
   const state = {
+    gateMode: "branch", // branch | email
     search: "",
-    customerFilter: "all",
     filter: "all",
     sort: "soonest",
     lastRefreshAt: Date.now(),
@@ -67,90 +68,120 @@
     $(id).classList.add("hidden");
   }
 
-  function populateCustomerFilter() {
-    const select = $("customerFilter");
-    const current = state.customerFilter;
-    const customers = Store.loadCustomers();
-    const namesFromAccounts = new Set(
-      Store.loadAccounts().map((a) => a.customerName || "Khách lẻ")
-    );
-    customers.forEach((c) => namesFromAccounts.add(c.name));
+  function renderGateShortcuts() {
+    const hasDemo = Store.hasDemoData();
+    const branchBox = $("demoBranchShortcuts");
+    const emailBox = $("demoEmailShortcuts");
 
-    const options = ['<option value="all">Tất cả khách hàng</option>'];
-    Array.from(namesFromAccounts)
-      .sort((a, b) => a.localeCompare(b, "vi"))
-      .forEach((name) => {
-        options.push(`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`);
-      });
+    if (!hasDemo) {
+      branchBox.classList.add("hidden");
+      emailBox.classList.add("hidden");
+      return;
+    }
 
-    select.innerHTML = options.join("");
-    if (Array.from(select.options).some((o) => o.value === current)) {
-      select.value = current;
-    } else {
-      state.customerFilter = "all";
-      select.value = "all";
+    const customers = Store.loadCustomers().filter((c) => c.isDemo);
+    if (customers.length > 0) {
+      branchBox.classList.remove("hidden");
+      $("demoBranchButtons").innerHTML = customers
+        .map(
+          (c) =>
+            `<button type="button" class="chip-btn" data-demo-branch="${escapeHtml(c.username)}">${escapeHtml(
+              c.name
+            )} (${escapeHtml(c.username)})</button>`
+        )
+        .join("");
+    }
+
+    const demoAccounts = Store.loadAccounts().filter((a) => a.isDemo).slice(0, 3);
+    if (demoAccounts.length > 0) {
+      emailBox.classList.remove("hidden");
+      $("demoEmailButtons").innerHTML = demoAccounts
+        .map(
+          (a) =>
+            `<button type="button" class="chip-btn" data-demo-email="${escapeHtml(a.email)}">${escapeHtml(
+              a.email
+            )}</button>`
+        )
+        .join("");
     }
   }
 
-  function getFilteredAndSorted() {
+  function syncSessionView() {
+    const session = Store.getCustomerSession();
+    const loggedIn = Boolean(session);
+
+    $("customerGateView").classList.toggle("hidden", loggedIn);
+    $("customerDashView").classList.toggle("hidden", !loggedIn);
+
+    if (!loggedIn) {
+      renderGateShortcuts();
+      return;
+    }
+
+    if (session.mode === "branch") {
+      $("sessionModeLabel").textContent = "NHÁNH KHÁCH HÀNG";
+      $("sessionDisplayName").textContent = `${session.customerName} (@${session.username})`;
+    } else {
+      $("sessionModeLabel").textContent = "TRA CỨU THEO GMAIL";
+      $("sessionDisplayName").textContent = session.email;
+    }
+
+    renderDashboard();
+  }
+
+  function getScopedFilteredAccounts() {
+    const session = Store.getCustomerSession();
     const now = Date.now();
-    const allAccounts = Store.loadAccounts().map((acc) => ({
+    const scoped = Store.getCustomerScopedAccounts(session).map((acc) => ({
       acc,
       status: Store.computeStatus(acc, now),
     }));
 
-    const scopedByCustomer =
-      state.customerFilter === "all"
-        ? allAccounts
-        : allAccounts.filter(({ acc }) => (acc.customerName || "Khách lẻ") === state.customerFilter);
-
-    const counts = { all: scopedByCustomer.length, urgent: 0, soon: 0, safe: 0, expired: 0 };
-    scopedByCustomer.forEach(({ status }) => {
+    const counts = { all: scoped.length, urgent: 0, soon: 0, safe: 0, expired: 0 };
+    scoped.forEach(({ status }) => {
       counts[status.tier] = (counts[status.tier] || 0) + 1;
     });
 
     const query = state.search.trim().toLowerCase();
-    const filtered = scopedByCustomer.filter(({ acc, status }) => {
+    const filtered = scoped.filter(({ acc, status }) => {
       if (state.filter !== "all" && status.tier !== state.filter) return false;
       if (!query) return true;
       return (
         acc.email.toLowerCase().includes(query) ||
         (acc.orderCode || "").toLowerCase().includes(query) ||
-        (acc.customerName || "").toLowerCase().includes(query) ||
         (acc.note || "").toLowerCase().includes(query)
       );
     });
 
     filtered.sort((a, b) => {
-      if (state.sort === "newest") {
-        return (b.acc.createdAt || 0) - (a.acc.createdAt || 0);
-      }
+      if (state.sort === "newest") return (b.acc.createdAt || 0) - (a.acc.createdAt || 0);
       return a.acc.expiresAt - b.acc.expiresAt;
     });
 
-    return { all: scopedByCustomer, filtered, counts };
+    return { scoped, filtered, counts, session };
   }
 
   function renderDashboard() {
-    populateCustomerFilter();
-    const { all, filtered, counts } = getFilteredAndSorted();
-    const pendingRequests = Store.loadRequests().filter((r) => r.status === "pending");
+    const { scoped, filtered, counts, session } = getScopedFilteredAccounts();
+    const scopedIds = new Set(scoped.map(({ acc }) => acc.id));
+    const myRequests = Store.loadRequests().filter((r) => scopedIds.has(r.accountId));
     const pendingByAccId = new Map();
-    pendingRequests.forEach((r) => {
-      if (!pendingByAccId.has(r.accountId)) pendingByAccId.set(r.accountId, r);
-    });
+    myRequests
+      .filter((r) => r.status === "pending")
+      .forEach((r) => {
+        if (!pendingByAccId.has(r.accountId)) pendingByAccId.set(r.accountId, r);
+      });
 
-    const activeCount = all.length - counts.expired;
+    const activeCount = scoped.length - counts.expired;
+    const scopeLabel = session && session.mode === "branch" ? session.customerName : session ? session.email : "";
     $("headerSubtitle").textContent =
-      `${activeCount} tài khoản còn hiệu lực / ${all.length} đang theo dõi · Cập nhật ${formatTimeOnly(
+      `${activeCount} tài khoản còn hiệu lực thuộc nhánh ${scopeLabel} · Cập nhật ${formatTimeOnly(
         state.lastRefreshAt
       )}, tự làm mới mỗi 30 giây.`;
 
     $("kpiTotal").textContent = String(counts.all);
     $("kpiUrgent").textContent = String(counts.urgent + counts.expired);
-    $("kpiSoon").textContent = String(counts.soon);
-    $("kpiSafe").textContent = String(counts.safe);
-    $("myReqCount").textContent = String(Store.loadRequests().length);
+    $("myReqCount").textContent = String(myRequests.length);
 
     document.querySelectorAll("[data-count]").forEach((el) => {
       const key = el.getAttribute("data-count");
@@ -242,24 +273,26 @@
 
   function tickLiveCountdowns() {
     const now = Date.now();
-    $("footerClock").textContent =
-      "Giờ hệ thống: " + formatDateTime(now) + ":" + pad2(new Date(now).getSeconds());
+    const clockEl = $("footerClock");
+    if (clockEl) {
+      clockEl.textContent = "Giờ hệ thống: " + formatDateTime(now) + ":" + pad2(new Date(now).getSeconds());
+    }
 
-    const cards = document.querySelectorAll(".account-card");
+    const session = Store.getCustomerSession();
+    if (!session) return;
+
+    const cards = document.querySelectorAll("#cardsGrid .account-card");
     if (!cards.length) return;
 
     const accountsById = new Map(Store.loadAccounts().map((a) => [a.id, a]));
     let needsTierRerender = false;
 
     cards.forEach((card) => {
-      const id = card.getAttribute("data-id");
-      const acc = accountsById.get(id);
+      const acc = accountsById.get(card.getAttribute("data-id"));
       if (!acc) return;
 
       const status = Store.computeStatus(acc, now);
-      if (!card.classList.contains("status-" + status.tier)) {
-        needsTierRerender = true;
-      }
+      if (!card.classList.contains("status-" + status.tier)) needsTierRerender = true;
 
       const daysEl = card.querySelector('[data-role="days"]');
       const hmsEl = card.querySelector('[data-role="hms"]');
@@ -302,7 +335,9 @@
   }
 
   function openMyRequestsModal() {
-    const list = Store.loadRequests();
+    const { scoped } = getScopedFilteredAccounts();
+    const scopedIds = new Set(scoped.map(({ acc }) => acc.id));
+    const list = Store.loadRequests().filter((r) => scopedIds.has(r.accountId));
     const container = $("myRequestsList");
     const statusLabel = {
       pending: { text: "Chờ Admin duyệt", cls: "badge-soon" },
@@ -312,7 +347,7 @@
 
     if (list.length === 0) {
       container.innerHTML =
-        '<p class="hint-text" style="text-align:center;padding:24px 0;">Bạn chưa gửi yêu cầu gia hạn nào.</p>';
+        '<p class="hint-text" style="text-align:center;padding:24px 0;">Nhánh của bạn chưa gửi yêu cầu gia hạn nào.</p>';
     } else {
       container.innerHTML = list
         .map((r) => {
@@ -321,9 +356,7 @@
             <div class="history-item">
               <div>
                 <strong>${escapeHtml(r.email)}</strong> (+${r.requestedDays} ngày)
-                <div class="history-meta">
-                  ${escapeHtml(r.customerName)} · ${escapeHtml(r.contactInfo || "")} · ${formatDateTime(r.createdAt)}
-                </div>
+                <div class="history-meta">${escapeHtml(r.contactInfo || "")} · ${formatDateTime(r.createdAt)}</div>
                 ${r.note ? `<div class="history-meta">${escapeHtml(r.note)}</div>` : ""}
               </div>
               <span class="status-badge ${st.cls}">${st.text}</span>
@@ -335,17 +368,96 @@
     openModal("myRequestsModal");
   }
 
+  function switchGateMode(mode) {
+    state.gateMode = mode;
+    $("gateError").classList.add("hidden");
+    document.querySelectorAll(".gate-mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-gate-mode") === mode);
+    });
+    $("branchLoginForm").classList.toggle("hidden", mode !== "branch");
+    $("emailCheckForm").classList.toggle("hidden", mode !== "email");
+  }
+
   function bindEvents() {
+    // Gate mode switch
+    document.querySelectorAll(".gate-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchGateMode(btn.getAttribute("data-gate-mode")));
+    });
+
+    // Branch login
+    $("branchLoginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const session = Store.loginCustomerBranch(
+        $("custLoginUser").value,
+        $("custLoginPass").value
+      );
+      if (!session) {
+        $("gateError").textContent = "Tài khoản nhánh hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.";
+        $("gateError").classList.remove("hidden");
+        return;
+      }
+      $("gateError").classList.add("hidden");
+      $("custLoginPass").value = "";
+      syncSessionView();
+      showToast(`Chào ${session.customerName}! Đã mở nhánh Gmail của bạn.`, "success");
+    });
+
+    // Demo branch quick click
+    $("demoBranchButtons").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-demo-branch]");
+      if (!btn) return;
+      const u = btn.getAttribute("data-demo-branch");
+      $("custLoginUser").value = u;
+      $("custLoginPass").value = "123456";
+      const session = Store.loginCustomerBranch(u, "123456");
+      if (session) {
+        syncSessionView();
+        showToast(`Đã vào nhanh nhánh ${session.customerName}`, "success");
+      }
+    });
+
+    // Exact email check
+    $("emailCheckForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const res = Store.startExactEmailSession($("checkExactEmail").value);
+      if (!res || !res.found) {
+        $("gateError").textContent =
+          `Không tìm thấy Gmail "${$("checkExactEmail").value.trim()}" trong hệ thống.`;
+        $("gateError").classList.remove("hidden");
+        return;
+      }
+      $("gateError").classList.add("hidden");
+      syncSessionView();
+      showToast(`Đang hiển thị thời hạn cho ${res.session.email}`, "success");
+    });
+
+    // Demo exact email quick click
+    $("demoEmailButtons").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-demo-email]");
+      if (!btn) return;
+      const email = btn.getAttribute("data-demo-email");
+      $("checkExactEmail").value = email;
+      const res = Store.startExactEmailSession(email);
+      if (res && res.found) {
+        syncSessionView();
+      }
+    });
+
+    // Customer logout
+    $("btnCustLogout").addEventListener("click", () => {
+      Store.logoutCustomer();
+      state.search = "";
+      $("searchInput").value = "";
+      state.filter = "all";
+      syncSessionView();
+    });
+
+    // Dashboard controls
     $("btnMyRequests").addEventListener("click", openMyRequestsModal);
     $("btnRefreshNow").addEventListener("click", () => {
       state.lastRefreshAt = Date.now();
       renderDashboard();
-      showToast("Đã cập nhật dữ liệu mới nhất.", "success");
-    });
-
-    $("customerFilter").addEventListener("change", (e) => {
-      state.customerFilter = e.target.value;
-      renderDashboard();
+      showToast("Đã cập nhật thời hạn mới nhất.", "success");
     });
 
     $("searchInput").addEventListener("input", (e) => {
@@ -398,8 +510,7 @@
     $("quickReqDays").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-days]");
       if (!btn) return;
-      const days = btn.getAttribute("data-days");
-      $("reqDaysInput").value = days;
+      $("reqDaysInput").value = btn.getAttribute("data-days");
       document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
         b.classList.toggle("active", b === btn);
       });
@@ -430,13 +541,15 @@
 
   function init() {
     bindEvents();
-    renderDashboard();
+    syncSessionView();
     tickLiveCountdowns();
 
     setInterval(tickLiveCountdowns, 1000);
     setInterval(() => {
-      state.lastRefreshAt = Date.now();
-      renderDashboard();
+      if (Store.getCustomerSession()) {
+        state.lastRefreshAt = Date.now();
+        renderDashboard();
+      }
     }, 30000);
   }
 

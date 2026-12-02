@@ -1,6 +1,8 @@
 /**
  * Admin Dashboard Controller (admin.html)
- * Handles login authentication, Gmail expiry CRUD, Customer CRM, Renewal approval, and JSON/CSV Backup.
+ * Full-privilege admin portal: check/edit any Gmail across all branches,
+ * create customer branches with username/password, approve renewal requests,
+ * change Admin username & password, and export/import JSON & CSV.
  */
 (function () {
   "use strict";
@@ -68,6 +70,17 @@
     );
   }
 
+  function slugifyUsername(name) {
+    return String(name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 20);
+  }
+
   function showToast(message, type) {
     const container = $("toastContainer");
     const el = document.createElement("div");
@@ -92,32 +105,32 @@
     });
   }
 
-  // Auth Gate
   function checkAuthView() {
     const loggedIn = Store.isAdminLoggedIn();
     $("loginView").classList.toggle("hidden", loggedIn);
     $("adminView").classList.toggle("hidden", !loggedIn);
     if (loggedIn) {
+      const cfg = Store.getAdminConfig();
+      $("footerAdminUser").textContent = cfg.username;
+      $("newAdminUser").value = cfg.username;
       renderAll();
     }
   }
 
-  // Sync Customer Select & Datalist
   function syncCustomerOptions() {
     const customers = Store.loadCustomers();
     const accounts = Store.loadAccounts();
     const names = new Set(customers.map((c) => c.name));
     accounts.forEach((a) => names.add(a.customerName || "Khách lẻ"));
 
-    const datalist = $("customersDatalist");
-    datalist.innerHTML = Array.from(names)
+    $("customersDatalist").innerHTML = Array.from(names)
       .sort((a, b) => a.localeCompare(b, "vi"))
       .map((name) => `<option value="${escapeHtml(name)}"></option>`)
       .join("");
 
     const filterSelect = $("customerFilter");
     const prev = state.customerFilter;
-    filterSelect.innerHTML = ['<option value="all">Tất cả khách hàng</option>']
+    filterSelect.innerHTML = ['<option value="all">Tất cả nhánh khách</option>']
       .concat(
         Array.from(names)
           .sort((a, b) => a.localeCompare(b, "vi"))
@@ -156,7 +169,7 @@
     });
 
     $("headerSubtitle").textContent =
-      `${activeCount} tài khoản còn hiệu lực / ${accounts.length} tổng số · ${pendingReqs.length} yêu cầu đang chờ duyệt · Cập nhật ${formatTimeOnly(
+      `${activeCount} tài khoản còn hiệu lực / ${accounts.length} tổng số · ${pendingReqs.length} yêu cầu chờ duyệt · Cập nhật ${formatTimeOnly(
         state.lastRefreshAt
       )}.`;
 
@@ -174,7 +187,6 @@
     $("demoBanner").classList.toggle("hidden", !Store.hasDemoData());
   }
 
-  // TAB 1: Gmail Cards
   function renderGmailTab() {
     const now = Date.now();
     const all = Store.loadAccounts().map((acc) => ({
@@ -300,7 +312,6 @@
     `;
   }
 
-  // TAB 2: Customers CRM
   function renderCustomersTab() {
     const customers = Store.loadCustomers();
     const accounts = Store.loadAccounts();
@@ -311,13 +322,14 @@
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
+        (c.username || "").toLowerCase().includes(q) ||
         (c.contact || "").toLowerCase().includes(q) ||
         (c.channel || "").toLowerCase().includes(q) ||
         (c.note || "").toLowerCase().includes(q)
       );
     });
 
-    $("customerCountText").textContent = `${filtered.length} khách hàng`;
+    $("customerCountText").textContent = `${filtered.length} nhánh khách hàng`;
     const grid = $("customersGrid");
     const empty = $("emptyCustomers");
 
@@ -339,6 +351,9 @@
           if (st.tier === "urgent" || st.tier === "expired" || st.tier === "soon") urgent++;
         });
 
+        const u = escapeHtml(c.username || "—");
+        const p = escapeHtml(c.password || "123456");
+
         return `
           <article class="customer-card" data-cust-id="${escapeHtml(c.id)}">
             <div class="customer-head">
@@ -349,9 +364,14 @@
                 }</div>
               </div>
               <div class="icon-actions">
-                <button type="button" class="icon-btn" data-cust-action="edit" data-id="${escapeHtml(c.id)}" title="Sửa khách hàng">✎</button>
-                <button type="button" class="icon-btn del" data-cust-action="delete" data-id="${escapeHtml(c.id)}" title="Xóa khách hàng">&times;</button>
+                <button type="button" class="icon-btn" data-cust-action="edit" data-id="${escapeHtml(c.id)}" title="Sửa nhánh & mật khẩu">✎</button>
+                <button type="button" class="icon-btn del" data-cust-action="delete" data-id="${escapeHtml(c.id)}" title="Xóa nhánh">&times;</button>
               </div>
+            </div>
+
+            <div class="cred-box">
+              <span>TK: <strong>${u}</strong> | MK: <strong>${p}</strong></span>
+              <button type="button" class="copy-pill" data-cust-action="copy-creds" data-user="${u}" data-pass="${p}" data-name="${escapeHtml(c.name)}">Copy</button>
             </div>
 
             <div class="customer-stats">
@@ -364,7 +384,7 @@
             </div>
 
             <div class="note-box readonly ${c.note ? "" : "is-empty"}">
-              <span class="note-text">${escapeHtml(c.note || "Chưa có ghi chú cho khách hàng này")}</span>
+              <span class="note-text">${escapeHtml(c.note || "Chưa có ghi chú cho nhánh khách này")}</span>
             </div>
 
             <div class="customer-actions">
@@ -377,7 +397,6 @@
       .join("");
   }
 
-  // TAB 3: Renewal Requests
   function renderRequestsTab() {
     const all = Store.loadRequests();
     const filtered =
@@ -433,7 +452,6 @@
       .join("");
   }
 
-  // TAB 4: History & Backup
   function renderBackupTab() {
     const history = Store.loadHistory();
     const listEl = $("historyList");
@@ -457,7 +475,6 @@
     }
   }
 
-  // Live 1s countdown ticker for Gmail tab
   function tickLiveCountdowns() {
     const now = Date.now();
     $("footerClock").textContent =
@@ -500,7 +517,6 @@
     if (needsRerender) renderAll();
   }
 
-  // Modals: Add/Edit Gmail
   function openAddGmailModal(presetCustomerName) {
     $("accountModalTitle").textContent = "Thêm tài khoản Gmail mới";
     $("btnSaveAccount").textContent = "Thêm tài khoản";
@@ -538,7 +554,6 @@
     openModal("accountModal");
   }
 
-  // Modals: Quick Renew
   function openRenewModal(id) {
     const acc = Store.loadAccounts().find((a) => a.id === id);
     if (!acc) return;
@@ -567,21 +582,24 @@
       `Hạn mới dự kiến: <strong>${formatDateTime(baseMs + days * Store.DAY_MS)}</strong> (+${days} ngày)`;
   }
 
-  // Modals: Customer
   function openCustomerModal(custId) {
     if (custId) {
       const cust = Store.loadCustomers().find((c) => c.id === custId);
       if (!cust) return;
-      $("customerModalTitle").textContent = "Sửa thông tin Khách hàng";
+      $("customerModalTitle").textContent = "Sửa Nhánh Khách Hàng & Mật khẩu";
       $("custId").value = cust.id;
       $("custName").value = cust.name;
+      $("custUsername").value = cust.username || slugifyUsername(cust.name);
+      $("custPassword").value = cust.password || "123456";
       $("custChannel").value = cust.channel || "Zalo";
       $("custContact").value = cust.contact || "";
       $("custNote").value = cust.note || "";
     } else {
-      $("customerModalTitle").textContent = "Thêm Khách hàng mới";
+      $("customerModalTitle").textContent = "Thêm Nhánh Khách Hàng mới";
       $("custId").value = "";
       $("custName").value = "";
+      $("custUsername").value = "";
+      $("custPassword").value = "123456";
       $("custChannel").value = "Zalo";
       $("custContact").value = "";
       $("custNote").value = "";
@@ -590,7 +608,6 @@
     setTimeout(() => $("custName").focus(), 40);
   }
 
-  // Bulk Import
   function parseBulkLines(text, fallbackDays, fallbackCustomer) {
     return String(text || "")
       .split(/\r?\n/)
@@ -649,7 +666,7 @@
     const rows = Store.loadAccounts();
     const header = [
       "Email",
-      "Khach hang",
+      "Nhanh khach hang",
       "Trang thai",
       "Ngay con lai",
       "Ngay het han",
@@ -684,7 +701,7 @@
   }
 
   function bindEvents() {
-    // Login
+    // Admin Login
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const ok = await Store.loginAdmin($("loginUser").value, $("loginPass").value);
@@ -692,7 +709,7 @@
       if (ok) {
         $("loginPass").value = "";
         checkAuthView();
-        showToast("Đăng nhập quản trị thành công!", "success");
+        showToast("Đăng nhập Admin thành công!", "success");
       }
     });
 
@@ -701,7 +718,7 @@
       checkAuthView();
     });
 
-    // Header actions
+    // Header Actions
     $("btnAddGmail").addEventListener("click", () => openAddGmailModal(""));
     $("btnEmptyAddGmail").addEventListener("click", () => openAddGmailModal(""));
     $("btnAddCustomer").addEventListener("click", () => openCustomerModal(null));
@@ -804,10 +821,20 @@
       } else if (action === "delete") {
         const id = target.getAttribute("data-id");
         const cust = Store.loadCustomers().find((c) => c.id === id);
-        if (cust && confirm(`Xóa khách hàng "${cust.name}"? (Các Gmail giữ nguyên, chuyển về Khách lẻ)`)) {
+        if (cust && confirm(`Xóa nhánh "${cust.name}"? (Các Gmail giữ nguyên, chuyển về Khách lẻ)`)) {
           Store.deleteCustomer(id);
           renderAll();
-          showToast(`Đã xóa khách hàng ${cust.name}`);
+          showToast(`Đã xóa nhánh ${cust.name}`);
+        }
+      } else if (action === "copy-creds") {
+        const u = target.getAttribute("data-user");
+        const p = target.getAttribute("data-pass");
+        const name = target.getAttribute("data-name");
+        const text = `Nhánh: ${name} | TK: ${u} | MK: ${p}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(`Đã chép TK/MK của ${name}`, "success"));
+        } else {
+          showToast(text);
         }
       } else if (action === "view-gmails") {
         state.customerFilter = target.getAttribute("data-name");
@@ -816,6 +843,13 @@
         $("customerFilter").value = state.customerFilter;
       } else if (action === "add-gmail") {
         openAddGmailModal(target.getAttribute("data-name"));
+      }
+    });
+
+    // Auto-suggest username while typing new customer name
+    $("custName").addEventListener("input", () => {
+      if (!$("custId").value) {
+        $("custUsername").value = slugifyUsername($("custName").value);
       }
     });
 
@@ -844,7 +878,7 @@
       }
     });
 
-    // Add / Edit Gmail Form Sync
+    // Add/Edit Gmail form sync
     $("fieldDays").addEventListener("input", () => {
       const days = Math.max(0, Number($("fieldDays").value) || 0);
       $("fieldExpiresAt").value = toDatetimeLocalValue(Date.now() + days * Store.DAY_MS);
@@ -902,7 +936,7 @@
       renderAll();
     });
 
-    // Quick Renew Form
+    // Quick Renew
     $("quickRenewDays").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-days]");
       if (!btn) return;
@@ -935,24 +969,26 @@
       }
     });
 
-    // Customer Form
+    // Customer Branch Form
     $("customerForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const id = $("custId").value;
       const payload = {
         name: $("custName").value.trim(),
+        username: $("custUsername").value.trim(),
+        password: $("custPassword").value.trim(),
         channel: $("custChannel").value,
         contact: $("custContact").value.trim(),
         note: $("custNote").value.trim(),
       };
-      if (!payload.name) return;
+      if (!payload.name || !payload.username || !payload.password) return;
 
       if (id) {
         Store.updateCustomer(id, payload);
-        showToast(`Đã cập nhật khách ${payload.name}`, "success");
+        showToast(`Đã cập nhật nhánh ${payload.name}`, "success");
       } else {
         Store.addCustomer(payload);
-        showToast(`Đã thêm khách ${payload.name}`, "success");
+        showToast(`Đã tạo nhánh ${payload.name} (TK: ${payload.username})`, "success");
       }
       closeModal("customerModal");
       renderAll();
@@ -977,6 +1013,25 @@
       closeModal("bulkModal");
       renderAll();
       showToast(`Đã thêm ${items.length} tài khoản Gmail!`, "success");
+    });
+
+    // Admin Credentials Form
+    $("adminCredsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const nextUser = await Store.changeAdminCredentials(
+          $("curAdminPass").value,
+          $("newAdminUser").value,
+          $("newAdminPass").value
+        );
+        $("curAdminPass").value = "";
+        $("newAdminPass").value = "";
+        $("footerAdminUser").textContent = nextUser;
+        renderBackupTab();
+        showToast(`Đã đổi tài khoản Admin thành "${nextUser}"!`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     });
 
     // Backup & History
@@ -1014,7 +1069,6 @@
       reader.readAsText(file);
     });
 
-    // Modals close
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
     });

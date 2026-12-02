@@ -1,6 +1,7 @@
 /**
- * Shared Data Store & Admin Auth for Gmail Expiry Tracker
- * Supports Customer lookup/request portal (index.html) and Admin management (admin.html).
+ * Shared Data Store & Role Authentication for Gmail Expiry Tracker
+ * - Supports Customer Branches (login by branch username/pass OR exact Gmail lookup)
+ * - Supports Full-privilege Admin Portal (configurable username & SHA-256 hashed password)
  */
 (function (global) {
   "use strict";
@@ -9,14 +10,16 @@
   const CUSTOMERS_KEY = "gmail_expiry_tracker_customers_v2";
   const REQUESTS_KEY = "gmail_expiry_tracker_requests_v2";
   const HISTORY_KEY = "gmail_expiry_tracker_history_v1";
-  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v2";
-  const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v2";
+  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v3";
+  const ADMIN_CONFIG_KEY = "gmail_expiry_tracker_admin_cfg_v3";
+  const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
+  const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
-  // Credentials: quantri_gmail / Gmail@2026!
-  const ADMIN_USERNAME = "quantri_gmail";
-  const ADMIN_PASS_HASH = "7c4fa27d3ef04297b8bdc35fc3d935ac8910b6dfd0a41f56e20f00630e82e830";
+  // Default Admin credentials: admin / Admin@2026!
+  const DEFAULT_ADMIN_USER = "admin";
+  const DEFAULT_ADMIN_HASH = "f0ce0e86206541c60bc47be815f83eba98004f63c883e6d71ff5cc929cb5f9ca";
 
   function uid(prefix) {
     return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
@@ -26,10 +29,26 @@
     if (!raw) return fallback;
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : fallback;
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
     } catch (_) {
       return fallback;
     }
+  }
+
+  function safeParseArray(raw) {
+    const res = safeParse(raw, []);
+    return Array.isArray(res) ? res : [];
+  }
+
+  function slugifyUsername(name) {
+    return String(name || "khach")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 20) || "khach" + Math.floor(Math.random() * 900 + 100);
   }
 
   function createSeedCustomers() {
@@ -38,6 +57,8 @@
       {
         id: "cust_thao",
         name: "Chị Thảo",
+        username: "chithao",
+        password: "123456",
         contact: "0901 234 567",
         channel: "Zalo",
         note: "Khách VIP - Dùng ChatGPT Plus gia hạn ngày 02 hàng tháng",
@@ -47,6 +68,8 @@
       {
         id: "cust_hoang",
         name: "Team Hoang",
+        username: "teamhoang",
+        password: "123456",
         contact: "@teamhoang (ID: 8013015067)",
         channel: "Telegram",
         note: "Đối tác sỉ - Quản lý nhiều Gmail thiết kế & AI",
@@ -56,6 +79,8 @@
       {
         id: "cust_huy",
         name: "Anh Huy",
+        username: "anhhuy",
+        password: "123456",
         contact: "0988 456 789",
         channel: "Zalo",
         note: "Khách lẻ - Gia hạn định kỳ 30 ngày",
@@ -65,6 +90,8 @@
       {
         id: "cust_media",
         name: "Team Media",
+        username: "teammedia",
+        password: "123456",
         contact: "media.agency@gmail.com",
         channel: "Email / Zalo",
         note: "Nhóm truyền thông - Đã cọc kỳ tiếp theo",
@@ -216,9 +243,37 @@
     if (localStorage.getItem(REQUESTS_KEY) === null) {
       saveRequests(createSeedRequests());
     }
-    if (schemaVer !== "2") {
-      // Upgrade existing v1 accounts smoothly to include customerName
-      const accounts = safeParse(localStorage.getItem(ACCOUNTS_KEY), []);
+    if (localStorage.getItem(ADMIN_CONFIG_KEY) === null) {
+      localStorage.setItem(
+        ADMIN_CONFIG_KEY,
+        JSON.stringify({
+          username: DEFAULT_ADMIN_USER,
+          passHash: DEFAULT_ADMIN_HASH,
+          isDefault: true,
+        })
+      );
+    }
+
+    if (schemaVer !== "3") {
+      // Upgrade existing customers with branch username & password
+      const defaultCreds = {
+        cust_thao: { username: "chithao", password: "123456" },
+        cust_hoang: { username: "teamhoang", password: "123456" },
+        cust_huy: { username: "anhhuy", password: "123456" },
+        cust_media: { username: "teammedia", password: "123456" },
+      };
+
+      const customers = safeParseArray(localStorage.getItem(CUSTOMERS_KEY)).map((c) => {
+        const preset = defaultCreds[c.id];
+        return {
+          ...c,
+          username: c.username || (preset ? preset.username : slugifyUsername(c.name)),
+          password: c.password || (preset ? preset.password : "123456"),
+        };
+      });
+      saveCustomers(customers);
+
+      // Ensure accounts have customerName
       const defaultCustMap = {
         demo_1: { customerId: "cust_thao", customerName: "Chị Thảo" },
         demo_2: { customerId: "cust_huy", customerName: "Anh Huy" },
@@ -229,24 +284,25 @@
         demo_7: { customerId: "cust_hoang", customerName: "Team Hoang" },
         demo_8: { customerId: "cust_media", customerName: "Team Media" },
       };
-      const migrated = accounts.map((a) => {
+
+      const accounts = safeParseArray(localStorage.getItem(ACCOUNTS_KEY)).map((a) => {
         if (a.customerName) return a;
-        const matched = defaultCustMap[a.id];
+        const m = defaultCustMap[a.id];
         return {
           ...a,
-          customerId: matched ? matched.customerId : "",
-          customerName: matched ? matched.customerName : "Khách lẻ",
+          customerId: m ? m.customerId : "",
+          customerName: m ? m.customerName : "Khách lẻ",
           internalNote: a.internalNote || "",
         };
       });
-      saveAccounts(migrated);
-      localStorage.setItem(SCHEMA_KEY, "2");
+      saveAccounts(accounts);
+      localStorage.setItem(SCHEMA_KEY, "3");
     }
   }
 
   function loadAccounts() {
     ensureInitialized();
-    return safeParse(localStorage.getItem(ACCOUNTS_KEY), []);
+    return safeParseArray(localStorage.getItem(ACCOUNTS_KEY));
   }
 
   function saveAccounts(list) {
@@ -255,7 +311,7 @@
 
   function loadCustomers() {
     ensureInitialized();
-    return safeParse(localStorage.getItem(CUSTOMERS_KEY), []);
+    return safeParseArray(localStorage.getItem(CUSTOMERS_KEY));
   }
 
   function saveCustomers(list) {
@@ -264,7 +320,7 @@
 
   function loadRequests() {
     ensureInitialized();
-    return safeParse(localStorage.getItem(REQUESTS_KEY), []);
+    return safeParseArray(localStorage.getItem(REQUESTS_KEY));
   }
 
   function saveRequests(list) {
@@ -272,7 +328,7 @@
   }
 
   function loadHistory() {
-    return safeParse(localStorage.getItem(HISTORY_KEY), []);
+    return safeParseArray(localStorage.getItem(HISTORY_KEY));
   }
 
   function saveHistory(list) {
@@ -347,7 +403,14 @@
     if (existing) {
       return { customerId: existing.id, customerName: existing.name };
     }
-    const created = addCustomer({ name: clean, contact: "", channel: "Zalo", note: "" });
+    const created = addCustomer({
+      name: clean,
+      username: slugifyUsername(clean),
+      password: "123456",
+      contact: "",
+      channel: "Zalo",
+      note: "",
+    });
     return { customerId: created.id, customerName: created.name };
   }
 
@@ -503,12 +566,14 @@
     return added;
   }
 
-  // Customer CRUD
+  // Customer Branch CRUD
   function addCustomer(payload) {
     const list = loadCustomers();
     const item = {
       id: uid("cust"),
       name: String(payload.name || "").trim(),
+      username: String(payload.username || slugifyUsername(payload.name)).trim().toLowerCase(),
+      password: String(payload.password || "123456").trim(),
       contact: String(payload.contact || "").trim(),
       channel: String(payload.channel || "Zalo").trim(),
       note: String(payload.note || "").trim(),
@@ -518,9 +583,9 @@
     list.push(item);
     saveCustomers(list);
     pushHistory({
-      action: "Thêm khách hàng",
+      action: "Thêm nhánh khách",
       email: item.name,
-      detail: `${item.channel}${item.contact ? " · " + item.contact : ""}`,
+      detail: `TK: ${item.username} · ${item.channel}`,
     });
     return item;
   }
@@ -535,6 +600,10 @@
     const updated = {
       ...current,
       name: nextName,
+      username: String(payload.username !== undefined ? payload.username : current.username)
+        .trim()
+        .toLowerCase(),
+      password: String(payload.password !== undefined ? payload.password : current.password).trim(),
       contact: String(payload.contact !== undefined ? payload.contact : current.contact).trim(),
       channel: String(payload.channel !== undefined ? payload.channel : current.channel).trim(),
       note: String(payload.note !== undefined ? payload.note : current.note).trim(),
@@ -543,16 +612,15 @@
     list[idx] = updated;
     saveCustomers(list);
 
-    // Sync customerName on linked accounts
     const accounts = loadAccounts().map((a) =>
       a.customerId === id ? { ...a, customerName: nextName } : a
     );
     saveAccounts(accounts);
 
     pushHistory({
-      action: "Cập nhật khách",
+      action: "Cập nhật nhánh khách",
       email: updated.name,
-      detail: updated.contact || "Đã lưu thông tin liên hệ",
+      detail: `TK: ${updated.username} · ${updated.contact || "Đã cập nhật"}`,
     });
     return updated;
   }
@@ -569,14 +637,94 @@
 
     if (target) {
       pushHistory({
-        action: "Xóa khách hàng",
+        action: "Xóa nhánh khách",
         email: target.name,
         detail: "Các Gmail liên kết chuyển về Khách lẻ",
       });
     }
   }
 
-  // Renewal Requests (from Customer Portal -> Admin Approval)
+  // Customer Portal Auth & Scoped Check
+  function loginCustomerBranch(identifier, password) {
+    const cleanId = String(identifier || "").trim().toLowerCase();
+    const cleanPass = String(password || "").trim();
+    if (!cleanId || !cleanPass) return null;
+
+    const customers = loadCustomers();
+    let matched = customers.find(
+      (c) => (c.username || "").toLowerCase() === cleanId && c.password === cleanPass
+    );
+
+    // Also allow logging in using any owned Gmail + branch password
+    if (!matched) {
+      const acc = loadAccounts().find((a) => a.email.toLowerCase() === cleanId);
+      if (acc && acc.customerId) {
+        const owner = customers.find((c) => c.id === acc.customerId && c.password === cleanPass);
+        if (owner) matched = owner;
+      }
+    }
+
+    if (!matched) return null;
+
+    const session = {
+      mode: "branch",
+      customerId: matched.id,
+      customerName: matched.name,
+      username: matched.username,
+      loggedAt: Date.now(),
+    };
+    localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
+    return session;
+  }
+
+  function startExactEmailSession(email) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail) return null;
+
+    const matches = loadAccounts().filter((a) => a.email.toLowerCase() === cleanEmail);
+    if (matches.length === 0) return { found: false, email: cleanEmail };
+
+    const session = {
+      mode: "email",
+      email: matches[0].email,
+      customerName: matches[0].customerName || "Khách tra cứu",
+      loggedAt: Date.now(),
+    };
+    localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
+    return { found: true, session };
+  }
+
+  function getCustomerSession() {
+    ensureInitialized();
+    const raw = localStorage.getItem(CUSTOMER_SESSION_KEY);
+    if (!raw) return null;
+    const session = safeParse(raw, null);
+    if (!session || !session.mode) return null;
+    return session;
+  }
+
+  function logoutCustomer() {
+    localStorage.removeItem(CUSTOMER_SESSION_KEY);
+  }
+
+  function getCustomerScopedAccounts(session) {
+    if (!session) return [];
+    const accounts = loadAccounts();
+    if (session.mode === "email") {
+      const target = String(session.email || "").toLowerCase();
+      return accounts.filter((a) => a.email.toLowerCase() === target);
+    }
+    if (session.mode === "branch") {
+      return accounts.filter(
+        (a) =>
+          a.customerId === session.customerId ||
+          (a.customerName || "").toLowerCase() === (session.customerName || "").toLowerCase()
+      );
+    }
+    return [];
+  }
+
+  // Renewal Requests
   function submitRenewalRequest(payload) {
     const list = loadRequests();
     const acc = loadAccounts().find((a) => a.id === payload.accountId);
@@ -661,7 +809,7 @@
   function exportJsonPayload() {
     return JSON.stringify(
       {
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         accounts: loadAccounts(),
         customers: loadCustomers(),
@@ -714,7 +862,7 @@
     return sanitizedAccounts;
   }
 
-  // Admin Auth Helpers
+  // Admin Config & Auth
   async function sha256Hex(text) {
     if (global.crypto && global.crypto.subtle) {
       const enc = new TextEncoder().encode(text);
@@ -726,11 +874,24 @@
     return "";
   }
 
+  function getAdminConfig() {
+    ensureInitialized();
+    const raw = localStorage.getItem(ADMIN_CONFIG_KEY);
+    const cfg = safeParse(raw, null);
+    if (cfg && cfg.username && cfg.passHash) return cfg;
+    return {
+      username: DEFAULT_ADMIN_USER,
+      passHash: DEFAULT_ADMIN_HASH,
+      isDefault: true,
+    };
+  }
+
   async function loginAdmin(username, password) {
     const cleanUser = String(username || "").trim();
-    if (cleanUser !== ADMIN_USERNAME) return false;
+    const cfg = getAdminConfig();
+    if (cleanUser !== cfg.username) return false;
     const hash = await sha256Hex(String(password || ""));
-    if (hash === ADMIN_PASS_HASH) {
+    if (hash === cfg.passHash) {
       localStorage.setItem(
         ADMIN_SESSION_KEY,
         JSON.stringify({ user: cleanUser, loggedAt: Date.now() })
@@ -740,12 +901,50 @@
     return false;
   }
 
+  async function changeAdminCredentials(currentPassword, newUsername, newPassword) {
+    const cfg = getAdminConfig();
+    const curHash = await sha256Hex(String(currentPassword || ""));
+    if (curHash !== cfg.passHash) {
+      throw new Error("Mật khẩu hiện tại không đúng.");
+    }
+    const cleanUser = String(newUsername || "").trim();
+    const cleanPass = String(newPassword || "");
+    if (cleanUser.length < 3) {
+      throw new Error("Tên đăng nhập Admin phải có ít nhất 3 ký tự.");
+    }
+    if (cleanPass.length < 6) {
+      throw new Error("Mật khẩu mới phải có ít nhất 6 ký tự.");
+    }
+
+    const nextHash = await sha256Hex(cleanPass);
+    localStorage.setItem(
+      ADMIN_CONFIG_KEY,
+      JSON.stringify({
+        username: cleanUser,
+        passHash: nextHash,
+        isDefault: false,
+        updatedAt: Date.now(),
+      })
+    );
+    localStorage.setItem(
+      ADMIN_SESSION_KEY,
+      JSON.stringify({ user: cleanUser, loggedAt: Date.now() })
+    );
+    pushHistory({
+      action: "Đổi TK Admin",
+      email: cleanUser,
+      detail: "Đã cập nhật tên đăng nhập và mật khẩu quản trị mới",
+    });
+    return cleanUser;
+  }
+
   function isAdminLoggedIn() {
     try {
       const raw = localStorage.getItem(ADMIN_SESSION_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.user === ADMIN_USERNAME;
+      const cfg = getAdminConfig();
+      return parsed && parsed.user === cfg.username;
     } catch (_) {
       return false;
     }
@@ -757,7 +956,6 @@
 
   global.GmailStore = {
     DAY_MS,
-    ADMIN_USERNAME,
     loadAccounts,
     saveAccounts,
     loadCustomers,
@@ -775,6 +973,11 @@
     addCustomer,
     updateCustomer,
     deleteCustomer,
+    loginCustomerBranch,
+    startExactEmailSession,
+    getCustomerSession,
+    logoutCustomer,
+    getCustomerScopedAccounts,
     submitRenewalRequest,
     approveRenewalRequest,
     rejectRenewalRequest,
@@ -782,7 +985,9 @@
     hasDemoData,
     exportJsonPayload,
     importJsonPayload,
+    getAdminConfig,
     loginAdmin,
+    changeAdminCredentials,
     isAdminLoggedIn,
     logoutAdmin,
   };
