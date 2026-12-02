@@ -10,11 +10,12 @@
   const CUSTOMERS_KEY = "gmail_expiry_tracker_customers_v2";
   const REQUESTS_KEY = "gmail_expiry_tracker_requests_v2";
   const HISTORY_KEY = "gmail_expiry_tracker_history_v1";
-  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v3";
+  const SCHEMA_KEY = "gmail_expiry_tracker_schema_v4";
   const ADMIN_CONFIG_KEY = "gmail_expiry_tracker_admin_cfg_v3";
   const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
   const CONTACT_CONFIG_KEY = "gmail_expiry_tracker_contact_v3";
+  const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v4";
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -58,28 +59,31 @@
       {
         id: "cust_thao",
         name: "Chị Thảo",
+        tier: "retail",
         username: "chithao",
         password: "123456",
         contact: "0901 234 567",
         channel: "Zalo",
-        note: "Khách VIP - Dùng ChatGPT Plus gia hạn ngày 02 hàng tháng",
+        note: "Khách lẻ VIP - Dùng ChatGPT Plus gia hạn ngày 02 hàng tháng",
         createdAt: now - 30 * DAY_MS,
         isDemo: true,
       },
       {
         id: "cust_hoang",
         name: "Team Hoang",
+        tier: "ctv",
         username: "teamhoang",
         password: "123456",
         contact: "@teamhoang (ID: 8013015067)",
         channel: "Telegram",
-        note: "Đối tác sỉ - Quản lý nhiều Gmail thiết kế & AI",
+        note: "CTV (Cộng tác viên) - Giá sỉ cho nhiều Gmail thiết kế & AI",
         createdAt: now - 28 * DAY_MS,
         isDemo: true,
       },
       {
         id: "cust_huy",
         name: "Anh Huy",
+        tier: "retail",
         username: "anhhuy",
         password: "123456",
         contact: "0988 456 789",
@@ -91,11 +95,12 @@
       {
         id: "cust_media",
         name: "Team Media",
+        tier: "ctv",
         username: "teammedia",
         password: "123456",
         contact: "media.agency@gmail.com",
         channel: "Email / Zalo",
-        note: "Nhóm truyền thông - Đã cọc kỳ tiếp theo",
+        note: "CTV truyền thông - Giá đại lý kỳ tiếp theo",
         createdAt: now - 20 * DAY_MS,
         isDemo: true,
       },
@@ -255,19 +260,20 @@
       );
     }
 
-    if (schemaVer !== "3") {
-      // Upgrade existing customers with branch username & password
+    if (schemaVer !== "4") {
+      // Upgrade existing customers with branch username, password & tier ('ctv' vs 'retail')
       const defaultCreds = {
-        cust_thao: { username: "chithao", password: "123456" },
-        cust_hoang: { username: "teamhoang", password: "123456" },
-        cust_huy: { username: "anhhuy", password: "123456" },
-        cust_media: { username: "teammedia", password: "123456" },
+        cust_thao: { username: "chithao", password: "123456", tier: "retail" },
+        cust_hoang: { username: "teamhoang", password: "123456", tier: "ctv" },
+        cust_huy: { username: "anhhuy", password: "123456", tier: "retail" },
+        cust_media: { username: "teammedia", password: "123456", tier: "ctv" },
       };
 
       const customers = safeParseArray(localStorage.getItem(CUSTOMERS_KEY)).map((c) => {
         const preset = defaultCreds[c.id];
         return {
           ...c,
+          tier: c.tier || (preset ? preset.tier : "retail"),
           username: c.username || (preset ? preset.username : slugifyUsername(c.name)),
           password: c.password || (preset ? preset.password : "123456"),
         };
@@ -297,7 +303,7 @@
         };
       });
       saveAccounts(accounts);
-      localStorage.setItem(SCHEMA_KEY, "3");
+      localStorage.setItem(SCHEMA_KEY, "4");
     }
   }
 
@@ -433,6 +439,7 @@
       expiresAt: Number(payload.expiresAt),
       totalDays: Math.max(1, Number(payload.totalDays) || 30),
       orderCode: String(payload.orderCode || "").trim(),
+      customPrice: Number(payload.customPrice) > 0 ? Math.round(Number(payload.customPrice)) : 0,
       note: String(payload.note || "").trim(),
       internalNote: String(payload.internalNote || "").trim(),
       createdAt: Date.now(),
@@ -475,6 +482,10 @@
       expiresAt: Number(payload.expiresAt || current.expiresAt),
       totalDays: Math.max(1, Number(payload.totalDays) || current.totalDays || 30),
       orderCode: String(payload.orderCode !== undefined ? payload.orderCode : current.orderCode).trim(),
+      customPrice:
+        payload.customPrice !== undefined
+          ? (Number(payload.customPrice) > 0 ? Math.round(Number(payload.customPrice)) : 0)
+          : (Number(current.customPrice) || 0),
       note: String(payload.note !== undefined ? payload.note : current.note).trim(),
       internalNote: String(
         payload.internalNote !== undefined ? payload.internalNote : current.internalNote || ""
@@ -573,6 +584,7 @@
     const item = {
       id: uid("cust"),
       name: String(payload.name || "").trim(),
+      tier: payload.tier === "ctv" ? "ctv" : "retail",
       username: String(payload.username || slugifyUsername(payload.name)).trim().toLowerCase(),
       password: String(payload.password || "123456").trim(),
       contact: String(payload.contact || "").trim(),
@@ -586,7 +598,7 @@
     pushHistory({
       action: "Thêm nhánh khách",
       email: item.name,
-      detail: `TK: ${item.username} · ${item.channel}`,
+      detail: `${item.tier === "ctv" ? "CTV" : "Khách lẻ"} · TK: ${item.username}`,
     });
     return item;
   }
@@ -598,9 +610,11 @@
 
     const current = list[idx];
     const nextName = String(payload.name || current.name).trim();
+    const nextTier = payload.tier !== undefined ? (payload.tier === "ctv" ? "ctv" : "retail") : (current.tier || "retail");
     const updated = {
       ...current,
       name: nextName,
+      tier: nextTier,
       username: String(payload.username !== undefined ? payload.username : current.username)
         .trim()
         .toLowerCase(),
@@ -621,7 +635,7 @@
     pushHistory({
       action: "Cập nhật nhánh khách",
       email: updated.name,
-      detail: `TK: ${updated.username} · ${updated.contact || "Đã cập nhật"}`,
+      detail: `${nextTier === "ctv" ? "CTV" : "Khách lẻ"} · TK: ${updated.username}`,
     });
     return updated;
   }
@@ -671,6 +685,7 @@
       mode: "branch",
       customerId: matched.id,
       customerName: matched.name,
+      tier: matched.tier === "ctv" ? "ctv" : "retail",
       username: matched.username,
       loggedAt: Date.now(),
     };
@@ -685,10 +700,12 @@
     const matches = loadAccounts().filter((a) => a.email.toLowerCase() === cleanEmail);
     if (matches.length === 0) return { found: false, email: cleanEmail };
 
+    const tier = getAccountTier(matches[0]);
     const session = {
       mode: "email",
       email: matches[0].email,
       customerName: matches[0].customerName || "Khách tra cứu",
+      tier,
       loggedAt: Date.now(),
     };
     localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
@@ -729,12 +746,20 @@
   function submitRenewalRequest(payload) {
     const list = loadRequests();
     const acc = loadAccounts().find((a) => a.id === payload.accountId);
+    const tier = acc ? getAccountTier(acc) : "retail";
+    const reqDays = Math.max(1, Number(payload.requestedDays) || 30);
+    const estimatedPrice = acc
+      ? computePriceForDays(tier, reqDays, acc.customPrice)
+      : computePriceForDays(tier, reqDays);
+
     const req = {
       id: uid("req"),
       accountId: payload.accountId,
       email: acc ? acc.email : String(payload.email || "").trim(),
       customerName: acc ? acc.customerName : String(payload.customerName || "Khách hàng").trim(),
-      requestedDays: Math.max(1, Number(payload.requestedDays) || 30),
+      tier,
+      requestedDays: reqDays,
+      estimatedPrice,
       contactInfo: String(payload.contactInfo || "").trim(),
       note: String(payload.note || "").trim(),
       status: "pending",
@@ -746,7 +771,7 @@
     pushHistory({
       action: "Khách gửi yêu cầu",
       email: req.email,
-      detail: `Xin gia hạn +${req.requestedDays} ngày (${req.contactInfo || "Chờ duyệt"})`,
+      detail: `${tier === "ctv" ? "CTV" : "Khách lẻ"} · +${req.requestedDays} ngày (${formatVnd(estimatedPrice)})`,
     });
     return req;
   }
@@ -1006,6 +1031,75 @@
     return next;
   }
 
+  // CTV vs Retail Tier Pricing
+  function getDefaultPricing() {
+    return {
+      ctv: { 7: 25000, 15: 45000, 30: 80000, 90: 220000, 365: 800000 },
+      retail: { 7: 35000, 15: 60000, 30: 100000, 90: 280000, 365: 1000000 },
+    };
+  }
+
+  function getPricingConfig() {
+    const defaults = getDefaultPricing();
+    const parsed = safeParse(localStorage.getItem(PRICING_CONFIG_KEY), null);
+    if (!parsed || typeof parsed !== "object") return defaults;
+    return {
+      ctv: { ...defaults.ctv, ...(parsed.ctv || {}) },
+      retail: { ...defaults.retail, ...(parsed.retail || {}) },
+    };
+  }
+
+  function savePricingConfig(payload) {
+    const defaults = getDefaultPricing();
+    const cleanMap = (src, fb) => {
+      const out = {};
+      [7, 15, 30, 90, 365].forEach((d) => {
+        const val = Number(src && src[d]);
+        out[d] = Number.isFinite(val) && val >= 0 ? Math.round(val) : fb[d];
+      });
+      return out;
+    };
+    const next = {
+      ctv: cleanMap(payload && payload.ctv, defaults.ctv),
+      retail: cleanMap(payload && payload.retail, defaults.retail),
+    };
+    localStorage.setItem(PRICING_CONFIG_KEY, JSON.stringify(next));
+    pushHistory({
+      action: "Cập nhật bảng giá",
+      email: `CTV ${formatVnd(next.ctv[30])}/30n | Lẻ ${formatVnd(next.retail[30])}/30n`,
+      detail: "Đã lưu bảng giá 2 luồng CTV & Khách lẻ",
+    });
+    return next;
+  }
+
+  function getAccountTier(account) {
+    if (!account) return "retail";
+    if (account.tier === "ctv" || account.tier === "retail") return account.tier;
+    const customers = loadCustomers();
+    const cust = customers.find(
+      (c) =>
+        (account.customerId && c.id === account.customerId) ||
+        (account.customerName && c.name.toLowerCase() === account.customerName.toLowerCase())
+    );
+    return cust && cust.tier === "ctv" ? "ctv" : "retail";
+  }
+
+  function computePriceForDays(tier, days, customPrice30) {
+    const d = Math.max(1, Number(days) || 30);
+    const pricing = getPricingConfig();
+    const table = tier === "ctv" ? pricing.ctv : pricing.retail;
+    if (Number.isFinite(Number(customPrice30)) && Number(customPrice30) > 0) {
+      return Math.round(((d / 30) * Number(customPrice30)) / 1000) * 1000;
+    }
+    if (table[d] !== undefined) return Number(table[d]);
+    const base30 = Number(table[30]) || (tier === "ctv" ? 80000 : 100000);
+    return Math.round(((d / 30) * base30) / 1000) * 1000;
+  }
+
+  function formatVnd(amount) {
+    return Number(amount || 0).toLocaleString("vi-VN") + "đ";
+  }
+
   global.GmailStore = {
     DAY_MS,
     loadAccounts,
@@ -1045,5 +1139,10 @@
     normalizeZaloUrl,
     getContactConfig,
     saveContactConfig,
+    getPricingConfig,
+    savePricingConfig,
+    getAccountTier,
+    computePriceForDays,
+    formatVnd,
   };
 })(window);

@@ -12,6 +12,7 @@
   const state = {
     activeTab: "gmail", // gmail | customers | requests | backup
     search: "",
+    tierFilter: "all", // all | ctv | retail
     customerFilter: "all",
     filter: "all",
     sort: "soonest",
@@ -115,10 +116,21 @@
       $("newAdminUser").value = cfg.username;
       const contactCfg = Store.getContactConfig();
       $("cfgZaloInput").value = contactCfg.zaloInput || "";
-      $("cfgZaloLabel").value = contactCfg.zaloLabel || "Nhắn Zalo hỗ trợ";
+      $("cfgZaloLabel").value = contactCfg.zaloLabel || "Nhắn Zalo: 0396891837";
       $("cfgShopUrl").value = contactCfg.shopUrl || "";
+      syncPricingInputs();
       renderAll();
     }
+  }
+
+  function syncPricingInputs() {
+    const p = Store.getPricingConfig();
+    [7, 15, 30, 90, 365].forEach((d) => {
+      const ctvEl = $("priceCtv" + d);
+      const retEl = $("priceRetail" + d);
+      if (ctvEl) ctvEl.value = String(p.ctv[d]);
+      if (retEl) retEl.value = String(p.retail[d]);
+    });
   }
 
   function syncCustomerOptions() {
@@ -198,10 +210,15 @@
       status: Store.computeStatus(acc, now),
     }));
 
-    const byCustomer =
-      state.customerFilter === "all"
-        ? all
-        : all.filter(({ acc }) => (acc.customerName || "Khách lẻ") === state.customerFilter);
+    const byCustomer = all.filter(({ acc }) => {
+      if (state.tierFilter !== "all" && Store.getAccountTier(acc) !== state.tierFilter) {
+        return false;
+      }
+      if (state.customerFilter !== "all" && (acc.customerName || "Khách lẻ") !== state.customerFilter) {
+        return false;
+      }
+      return true;
+    });
 
     const counts = { all: byCustomer.length, urgent: 0, soon: 0, safe: 0, expired: 0 };
     byCustomer.forEach(({ status }) => {
@@ -252,6 +269,9 @@
     const hmsClass = status.tier === "expired" ? "clock-hms expired" : "clock-hms";
     const orderDisplay = acc.orderCode ? escapeHtml(acc.orderCode) : "—";
     const customerDisplay = escapeHtml(acc.customerName || "Khách lẻ");
+    const tier = Store.getAccountTier(acc);
+    const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
+    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice);
     const noteText = acc.note ? escapeHtml(acc.note) : "Chưa có ghi chú — bấm để thêm";
     const noteClass = acc.note ? "note-box" : "note-box is-empty";
     const internalHtml = acc.internalNote
@@ -261,7 +281,10 @@
     return `
       <article class="account-card status-${status.tier}" data-id="${escapeHtml(acc.id)}">
         <div class="card-head">
-          <span class="card-micro-label">${customerDisplay}</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span class="card-micro-label">${customerDisplay}</span>
+            <span class="tier-badge tier-${tier}">${tierText}</span>
+          </div>
           <div class="card-head-right">
             <span class="status-badge badge-${status.tier}" data-role="badge">${status.badgeText}</span>
             <div class="icon-actions">
@@ -298,8 +321,14 @@
             <span class="meta-val">${formatDateTime(acc.expiresAt)}</span>
           </div>
           <div class="meta-col meta-col-right">
-            <span class="card-micro-label">MÃ ĐƠN</span>
-            <span class="meta-val">${orderDisplay}</span>
+            <span class="card-micro-label">GIÁ (${tierText} / 30N)</span>
+            <span class="price-tag">${Store.formatVnd(price30)}</span>
+          </div>
+        </div>
+
+        <div class="meta-row" style="border-top:none;padding-top:0;margin-bottom:8px;">
+          <div class="meta-col">
+            <span class="card-micro-label">MÃ ĐƠN: ${orderDisplay}</span>
           </div>
         </div>
 
@@ -362,15 +391,21 @@
 
         const u = escapeHtml(c.username || "—");
         const p = escapeHtml(c.password || "123456");
+        const cTier = c.tier === "ctv" ? "ctv" : "retail";
+        const cTierText = cTier === "ctv" ? "CTV (Giá đại lý)" : "Khách lẻ";
+        const cPrice30 = Store.computePriceForDays(cTier, 30);
 
         return `
           <article class="customer-card" data-cust-id="${escapeHtml(c.id)}">
             <div class="customer-head">
               <div>
-                <h3 class="customer-name">${escapeHtml(c.name)}</h3>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+                  <h3 class="customer-name">${escapeHtml(c.name)}</h3>
+                  <span class="tier-badge tier-${cTier}">${cTierText}</span>
+                </div>
                 <div class="customer-contact">${escapeHtml(c.channel || "Zalo")}${
                   c.contact ? " · " + escapeHtml(c.contact) : ""
-                }</div>
+                } · <span class="price-tag">${Store.formatVnd(cPrice30)}/30n</span></div>
               </div>
               <div class="icon-actions">
                 <button type="button" class="icon-btn" data-cust-action="edit" data-id="${escapeHtml(c.id)}" title="Sửa nhánh & mật khẩu">✎</button>
@@ -438,6 +473,11 @@
     listEl.innerHTML = filtered
       .map((req) => {
         const st = labels[req.status] || labels.pending;
+        const rTier = req.tier === "ctv" ? "ctv" : "retail";
+        const rPrice =
+          Number(req.estimatedPrice) > 0
+            ? req.estimatedPrice
+            : Store.computePriceForDays(rTier, req.requestedDays);
         const buttons =
           req.status === "pending"
             ? `
@@ -452,6 +492,7 @@
               <div class="request-title">
                 <strong>${escapeHtml(req.email)}</strong>
                 <span class="status-badge ${st.cls}">+${req.requestedDays} ngày</span>
+                <span class="tier-badge tier-${rTier}">${rTier === "ctv" ? "CTV" : "Khách lẻ"} · ${Store.formatVnd(rPrice)}</span>
                 <span class="card-micro-label">${escapeHtml(req.customerName || "Khách lẻ")}</span>
               </div>
               <div class="request-meta">
@@ -540,6 +581,7 @@
     $("fieldDays").value = "30";
     $("fieldTotalDays").value = "30";
     $("fieldOrderCode").value = "";
+    $("fieldCustomPrice").value = "";
     $("fieldNote").value = "";
     $("fieldInternalNote").value = "";
     $("fieldExpiresAt").value = toDatetimeLocalValue(Date.now() + 30 * Store.DAY_MS);
@@ -561,6 +603,7 @@
     $("fieldDays").value = String(days);
     $("fieldTotalDays").value = String(acc.totalDays || 30);
     $("fieldOrderCode").value = acc.orderCode || "";
+    $("fieldCustomPrice").value = acc.customPrice > 0 ? String(acc.customPrice) : "";
     $("fieldNote").value = acc.note || "";
     $("fieldInternalNote").value = acc.internalNote || "";
     $("fieldExpiresAt").value = toDatetimeLocalValue(acc.expiresAt);
@@ -603,6 +646,7 @@
       $("customerModalTitle").textContent = "Sửa Nhánh Khách Hàng & Mật khẩu";
       $("custId").value = cust.id;
       $("custName").value = cust.name;
+      $("custTier").value = cust.tier === "ctv" ? "ctv" : "retail";
       $("custUsername").value = cust.username || slugifyUsername(cust.name);
       $("custPassword").value = cust.password || "123456";
       $("custChannel").value = cust.channel || "Zalo";
@@ -612,6 +656,7 @@
       $("customerModalTitle").textContent = "Thêm Nhánh Khách Hàng mới";
       $("custId").value = "";
       $("custName").value = "";
+      $("custTier").value = "retail";
       $("custUsername").value = "";
       $("custPassword").value = "123456";
       $("custChannel").value = "Zalo";
@@ -755,6 +800,11 @@
     });
 
     // Gmail filters
+    $("tierFilter").addEventListener("change", (e) => {
+      state.tierFilter = e.target.value;
+      renderGmailTab();
+    });
+
     $("customerFilter").addEventListener("change", (e) => {
       state.customerFilter = e.target.value;
       renderGmailTab();
@@ -932,6 +982,7 @@
         expiresAt: new Date($("fieldExpiresAt").value).getTime(),
         totalDays: Math.max(1, Number($("fieldTotalDays").value) || 30),
         orderCode: $("fieldOrderCode").value.trim(),
+        customPrice: Number($("fieldCustomPrice").value) || 0,
         note: $("fieldNote").value.trim(),
         internalNote: $("fieldInternalNote").value.trim(),
       };
@@ -993,6 +1044,7 @@
       const id = $("custId").value;
       const payload = {
         name: $("custName").value.trim(),
+        tier: $("custTier").value,
         username: $("custUsername").value.trim(),
         password: $("custPassword").value.trim(),
         channel: $("custChannel").value,
@@ -1050,6 +1102,20 @@
       } catch (err) {
         showToast(err.message, "error");
       }
+    });
+
+    // Pricing Config Form (CTV vs Retail)
+    $("pricingConfigForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ctv = {};
+      const retail = {};
+      [7, 15, 30, 90, 365].forEach((d) => {
+        ctv[d] = Number($("priceCtv" + d).value) || 0;
+        retail[d] = Number($("priceRetail" + d).value) || 0;
+      });
+      Store.savePricingConfig({ ctv, retail });
+      renderAll();
+      showToast("Đã lưu bảng giá CTV & Khách lẻ!", "success");
     });
 
     // Zalo & Shop Contact Config Form

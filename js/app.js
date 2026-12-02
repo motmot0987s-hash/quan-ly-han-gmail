@@ -118,11 +118,12 @@
       return;
     }
 
+    const tierTag = session.tier === "ctv" ? "CTV (GIÁ CỘNG TÁC VIÊN)" : "KHÁCH LẺ";
     if (session.mode === "branch") {
-      $("sessionModeLabel").textContent = "NHÁNH KHÁCH HÀNG";
+      $("sessionModeLabel").textContent = tierTag;
       $("sessionDisplayName").textContent = `${session.customerName} (@${session.username})`;
     } else {
-      $("sessionModeLabel").textContent = "TRA CỨU THEO GMAIL";
+      $("sessionModeLabel").textContent = `TRA CỨU GMAIL · ${tierTag}`;
       $("sessionDisplayName").textContent = session.email;
     }
 
@@ -212,6 +213,9 @@
     const hmsClass = status.tier === "expired" ? "clock-hms expired" : "clock-hms";
     const orderDisplay = acc.orderCode ? escapeHtml(acc.orderCode) : "—";
     const customerDisplay = escapeHtml(acc.customerName || "Khách lẻ");
+    const tier = Store.getAccountTier(acc);
+    const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
+    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice);
     const noteText = acc.note ? escapeHtml(acc.note) : "Không có ghi chú thêm";
     const noteClass = acc.note ? "note-box readonly" : "note-box readonly is-empty";
 
@@ -222,7 +226,10 @@
     return `
       <article class="account-card status-${status.tier}" data-id="${escapeHtml(acc.id)}">
         <div class="card-head">
-          <span class="card-micro-label">${customerDisplay}</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="card-micro-label">${customerDisplay}</span>
+            <span class="tier-badge tier-${tier}">${tierText}</span>
+          </div>
           <span class="status-badge badge-${status.tier}" data-role="badge">${status.badgeText}</span>
         </div>
 
@@ -253,8 +260,14 @@
             <span class="meta-val">${formatDateTime(acc.expiresAt)}</span>
           </div>
           <div class="meta-col meta-col-right">
-            <span class="card-micro-label">MÃ ĐƠN</span>
-            <span class="meta-val">${orderDisplay}</span>
+            <span class="card-micro-label">GIÁ GIA HẠN (30N)</span>
+            <span class="price-tag">${Store.formatVnd(price30)}</span>
+          </div>
+        </div>
+
+        <div class="meta-row" style="border-top:none;padding-top:0;margin-bottom:8px;">
+          <div class="meta-col">
+            <span class="card-micro-label">MÃ ĐƠN: ${orderDisplay}</span>
           </div>
         </div>
 
@@ -321,21 +334,41 @@
     if (needsTierRerender) renderDashboard();
   }
 
+  function updateRequestPricePreview() {
+    const acc = Store.loadAccounts().find((a) => a.id === $("reqAccountId").value);
+    if (!acc) return;
+    const tier = Store.getAccountTier(acc);
+    const days = Math.max(1, Number($("reqDaysInput").value) || 30);
+    const amount = Store.computePriceForDays(tier, days, acc.customPrice);
+    const label = tier === "ctv" ? "Giá CTV (Cộng tác viên)" : "Giá Khách lẻ";
+    $("reqPricePreview").innerHTML = `
+      <span>Chi phí dự kiến (${label} · ${days} ngày):</span>
+      <strong>${Store.formatVnd(amount)}</strong>
+    `;
+  }
+
   function openRequestModal(id) {
     const acc = Store.loadAccounts().find((a) => a.id === id);
     if (!acc) return;
 
     const customer = Store.loadCustomers().find((c) => c.id === acc.customerId);
+    const tier = Store.getAccountTier(acc);
     $("reqAccountId").value = acc.id;
     $("reqEmailDisplay").textContent = acc.email;
     $("reqCurrentInfo").textContent =
-      `Khách hàng: ${acc.customerName || "Khách lẻ"} · Hạn hiện tại: ${formatDateTime(acc.expiresAt)}`;
+      `Khách hàng: ${acc.customerName || "Khách lẻ"} (${tier === "ctv" ? "CTV" : "Khách lẻ"}) · Hạn: ${formatDateTime(acc.expiresAt)}`;
     $("reqDaysInput").value = "30";
     $("reqContact").value = customer && customer.contact ? customer.contact : "";
     $("reqNote").value = "";
+
     document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-days") === "30");
+      const d = Number(b.getAttribute("data-days"));
+      const p = Store.computePriceForDays(tier, d, acc.customPrice);
+      const dayLabel = d === 365 ? "1 năm" : `${d}n`;
+      b.textContent = `+${dayLabel} · ${Store.formatVnd(p)}`;
+      b.classList.toggle("active", d === 30);
     });
+    updateRequestPricePreview();
     openModal("requestModal");
   }
 
@@ -521,6 +554,15 @@
       document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
         b.classList.toggle("active", b === btn);
       });
+      updateRequestPricePreview();
+    });
+
+    $("reqDaysInput").addEventListener("input", () => {
+      const v = $("reqDaysInput").value;
+      document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-days") === v);
+      });
+      updateRequestPricePreview();
     });
 
     $("requestForm").addEventListener("submit", (e) => {
@@ -599,14 +641,19 @@
     closeModal("requestModal");
     renderDashboard();
     if (openZaloAfter) {
+      const tierLabel = req.tier === "ctv" ? "CTV" : "Khách lẻ";
       const msg =
         `Chào shop, mình cần gia hạn Gmail: ${req.email}` +
-        ` | Gói: +${req.requestedDays} ngày` +
+        ` | Luồng: ${tierLabel}` +
+        ` | Gói: +${req.requestedDays} ngày (${Store.formatVnd(req.estimatedPrice)})` +
         (req.contactInfo ? ` | Liên hệ: ${req.contactInfo}` : "") +
         (req.note ? ` | Ghi chú: ${req.note}` : "");
       openZaloWithMessage(msg);
     } else {
-      showToast(`Đã gửi yêu cầu gia hạn +${req.requestedDays} ngày cho ${req.email}!`, "success");
+      showToast(
+        `Đã gửi yêu cầu +${req.requestedDays} ngày (${Store.formatVnd(req.estimatedPrice)}) cho ${req.email}!`,
+        "success"
+      );
     }
   }
 

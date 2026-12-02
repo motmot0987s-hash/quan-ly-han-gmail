@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.1.1" />
+  <link rel="stylesheet" href="css/style.css?v=4.0.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -107,7 +107,7 @@
         Yêu cầu Gia hạn <span class="tab-badge" id="tabBadgeRequests">0</span>
       </button>
       <button type="button" class="admin-tab" data-tab="backup">
-        TK Admin, Lịch sử &amp; Sao lưu
+        Bảng giá CTV/Lẻ, TK Admin &amp; Sao lưu
       </button>
     </nav>
 
@@ -124,6 +124,12 @@
           </div>
 
           <div class="toolbar-controls">
+            <select id="tierFilter" class="select-control" aria-label="Lọc theo luồng giá">
+              <option value="all">Tất cả luồng (CTV &amp; Lẻ)</option>
+              <option value="ctv">Chỉ CTV (Cộng tác viên)</option>
+              <option value="retail">Chỉ Khách lẻ</option>
+            </select>
+
             <select id="customerFilter" class="select-control" aria-label="Lọc theo nhánh khách hàng">
               <option value="all">Tất cả nhánh khách</option>
             </select>
@@ -234,6 +240,52 @@
         </div>
 
         <div class="backup-stack">
+          <div class="panel-card">
+            <h3>Bảng Giá Phân Luồng (CTV &amp; Khách lẻ)</h3>
+            <p class="hint-text" style="margin-bottom:10px;">
+              Đặt giá riêng cho <strong>CTV (giá sỉ)</strong> thấp hơn <strong>Khách lẻ</strong>. Khi khách mở đúng nhánh của mình sẽ chỉ thấy bảng giá tương ứng.
+            </p>
+            <form id="pricingConfigForm">
+              <table class="pricing-table">
+                <thead>
+                  <tr>
+                    <th>Gói ngày</th>
+                    <th>Giá CTV (VNĐ)</th>
+                    <th>Giá Khách lẻ (VNĐ)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>7 ngày</strong></td>
+                    <td><input type="number" id="priceCtv7" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail7" min="0" step="1000" required /></td>
+                  </tr>
+                  <tr>
+                    <td><strong>15 ngày</strong></td>
+                    <td><input type="number" id="priceCtv15" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail15" min="0" step="1000" required /></td>
+                  </tr>
+                  <tr>
+                    <td><strong>30 ngày</strong></td>
+                    <td><input type="number" id="priceCtv30" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail30" min="0" step="1000" required /></td>
+                  </tr>
+                  <tr>
+                    <td><strong>90 ngày</strong></td>
+                    <td><input type="number" id="priceCtv90" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail90" min="0" step="1000" required /></td>
+                  </tr>
+                  <tr>
+                    <td><strong>1 năm</strong></td>
+                    <td><input type="number" id="priceCtv365" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail365" min="0" step="1000" required /></td>
+                  </tr>
+                </tbody>
+              </table>
+              <button type="submit" class="btn btn-accent" style="width:100%;">Lưu Bảng Giá CTV &amp; Khách lẻ</button>
+            </form>
+          </div>
+
           <div class="panel-card">
             <h3>Thiết lập Tài khoản &amp; Mật khẩu Admin</h3>
             <p class="hint-text" style="margin-bottom:12px;">
@@ -355,6 +407,11 @@
           </div>
 
           <div class="form-group form-span-2">
+            <label for="fieldCustomPrice">Giá riêng 30 ngày (tùy chọn — bỏ trống sẽ tự tính theo bảng giá CTV / Khách lẻ)</label>
+            <input type="number" id="fieldCustomPrice" min="0" step="1000" placeholder="vd: 75000 (bỏ trống = theo bảng giá chung)" />
+          </div>
+
+          <div class="form-group form-span-2">
             <label for="fieldNote">Ghi chú hiển thị cho khách</label>
             <textarea id="fieldNote" rows="2" placeholder="vd: ChatGPT Plus - Nhắc gia hạn trước 15h"></textarea>
           </div>
@@ -441,9 +498,18 @@
       </div>
       <form id="customerForm">
         <input type="hidden" id="custId" />
-        <div class="form-group">
-          <label for="custName">Tên khách hàng / Nhóm <span class="req">*</span></label>
-          <input type="text" id="custName" placeholder="vd: Chị Thảo, Team Hoang..." required />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="custName">Tên khách hàng / Nhóm <span class="req">*</span></label>
+            <input type="text" id="custName" placeholder="vd: Chị Thảo, Team Hoang..." required />
+          </div>
+          <div class="form-group">
+            <label for="custTier">Phân luồng giá <span class="req">*</span></label>
+            <select id="custTier">
+              <option value="retail">Khách lẻ (giá lẻ)</option>
+              <option value="ctv">CTV - Cộng tác viên (giá đại lý)</option>
+            </select>
+          </div>
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -519,7 +585,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=3.1.1"></script>
-  <script src="js/admin.js?v=3.1.1"></script>
+  <script src="js/store.js?v=4.0.0"></script>
+  <script src="js/admin.js?v=4.0.0"></script>
 </body>
 </html>
