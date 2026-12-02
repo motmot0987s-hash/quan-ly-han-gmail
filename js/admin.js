@@ -116,7 +116,7 @@
       $("newAdminUser").value = cfg.username;
       const contactCfg = Store.getContactConfig();
       $("cfgZaloInput").value = contactCfg.zaloInput || "";
-      $("cfgZaloLabel").value = contactCfg.zaloLabel || "Nhắn Zalo: 0396891837";
+      $("cfgZaloLabel").value = contactCfg.zaloLabel || "Nhắn Zalo hỗ trợ";
       $("cfgShopUrl").value = contactCfg.shopUrl || "";
       syncPricingInputs();
       renderAll();

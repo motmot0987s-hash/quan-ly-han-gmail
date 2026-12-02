@@ -1000,17 +1000,20 @@
     const raw = localStorage.getItem(CONTACT_CONFIG_KEY);
     const parsed = safeParse(raw, null);
     if (parsed && typeof parsed === "object" && parsed.zaloInput !== "https://zalo.me/g/jxlwik361") {
+      const rawLabel = String(parsed.zaloLabel || "").trim();
+      const cleanLabel =
+        !rawLabel || rawLabel === "Nhắn Zalo: 0396891837" ? "Nhắn Zalo hỗ trợ" : rawLabel;
       return {
         zaloInput: String(parsed.zaloInput || ""),
         zaloUrl: normalizeZaloUrl(parsed.zaloInput || parsed.zaloUrl || ""),
-        zaloLabel: String(parsed.zaloLabel || "Nhắn Zalo: 0396891837").trim(),
+        zaloLabel: cleanLabel,
         shopUrl: String(parsed.shopUrl || "").trim(),
       };
     }
     return {
       zaloInput: "0396891837",
       zaloUrl: "https://zalo.me/0396891837",
-      zaloLabel: "Nhắn Zalo: 0396891837",
+      zaloLabel: "Nhắn Zalo hỗ trợ",
       shopUrl: "",
     };
   }
