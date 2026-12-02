@@ -469,6 +469,7 @@
       id: uid("acc"),
       service: normalizeServiceKey(payload.service),
       email: String(payload.email || "").trim(),
+      accountPassword: String(payload.accountPassword || "").trim(),
       customerId: cust.customerId,
       customerName: cust.customerName,
       expiresAt: Number(payload.expiresAt),
@@ -513,6 +514,9 @@
       ...current,
       service: payload.service !== undefined ? normalizeServiceKey(payload.service) : normalizeServiceKey(current.service),
       email: String(payload.email || current.email).trim(),
+      accountPassword: String(
+        payload.accountPassword !== undefined ? payload.accountPassword : current.accountPassword || ""
+      ).trim(),
       customerId,
       customerName,
       expiresAt: Number(payload.expiresAt || current.expiresAt),
@@ -592,6 +596,7 @@
         id: uid("acc") + idx,
         service: normalizeServiceKey(item.service),
         email: item.email,
+        accountPassword: String(item.accountPassword || "").trim(),
         customerId: cust.customerId,
         customerName: cust.customerName,
         expiresAt: now + item.days * DAY_MS,
@@ -899,6 +904,7 @@
         id: a.id || uid("acc") + idx,
         service: normalizeServiceKey(a.service),
         email: a.email.trim(),
+        accountPassword: String(a.accountPassword || "").trim(),
         customerId: a.customerId || "",
         customerName: String(a.customerName || "Khách lẻ").trim(),
         expiresAt: Number(a.expiresAt) || Date.now() + 30 * DAY_MS,
@@ -935,7 +941,11 @@
       sheetUrl:
         (parsed && parsed.sheetUrl) ||
         "https://docs.google.com/spreadsheets/d/16Wq3HNbdy6kC8etVB8ZASnwdyNN_OIylnVLSaUHZ1CE/edit",
+      appsScriptUrl: (parsed && String(parsed.appsScriptUrl || "").trim()) || "",
+      autoPushToSheet:
+        parsed && parsed.autoPushToSheet !== undefined ? Boolean(parsed.autoPushToSheet) : true,
       lastSyncAt: (parsed && Number(parsed.lastSyncAt)) || 0,
+      lastPushAt: (parsed && Number(parsed.lastPushAt)) || 0,
       stats: (parsed && parsed.stats) || null,
     };
   }
@@ -943,8 +953,13 @@
   function saveSheetSyncConfig(cfg) {
     const cur = getSheetSyncConfig();
     const next = {
-      sheetUrl: String((cfg && cfg.sheetUrl) || cur.sheetUrl).trim(),
+      sheetUrl: cfg && cfg.sheetUrl !== undefined ? String(cfg.sheetUrl).trim() : cur.sheetUrl,
+      appsScriptUrl:
+        cfg && cfg.appsScriptUrl !== undefined ? String(cfg.appsScriptUrl).trim() : cur.appsScriptUrl,
+      autoPushToSheet:
+        cfg && cfg.autoPushToSheet !== undefined ? Boolean(cfg.autoPushToSheet) : cur.autoPushToSheet,
       lastSyncAt: cfg && cfg.lastSyncAt ? Number(cfg.lastSyncAt) : cur.lastSyncAt,
+      lastPushAt: cfg && cfg.lastPushAt ? Number(cfg.lastPushAt) : cur.lastPushAt,
       stats: cfg && cfg.stats ? cfg.stats : cur.stats,
     };
     localStorage.setItem(SHEET_SYNC_CONFIG_KEY, JSON.stringify(next));

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5.1.1" />
+  <link rel="stylesheet" href="css/style.css?v=5.2.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -365,6 +365,23 @@
             </div>
             <button type="button" class="btn btn-accent" id="btnSyncGoogleSheetPanel" style="width:100%;">⟳ Đồng bộ ngay từ Google Sheet</button>
             <small class="hint-text" id="sheetSyncStatus" style="display:block;margin-top:8px;">Chưa đồng bộ trực tiếp trong phiên này.</small>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="appsScriptUrlInput">Link Apps Script Web App (để tự ghi ngược về Sheet)</label>
+              <input type="url" id="appsScriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer;">
+              <input type="checkbox" id="chkAutoPushSheet" checked />
+              <span>Tự động ghi ngược về Google Sheet khi Thêm / Sửa / Gia hạn</span>
+            </label>
+            <div class="backup-btns">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveAppsScript">Lưu link Script</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnTestAppsScript">Kiểm tra kết nối</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnOpenAppsScriptGuide">Lấy mã Script 1 lần</button>
+            </div>
+            <small class="hint-text" id="appsScriptStatus" style="display:block;margin-top:8px;">Chưa gắn link Apps Script (vẫn lưu bình thường trên trình duyệt).</small>
           </div>
 
           <div class="backup-box">
@@ -414,9 +431,13 @@
             <input type="text" id="fieldCustomer" list="customersDatalist" placeholder="vd: Nguyễn Văn A, CTV Mẫu 01..." />
             <datalist id="customersDatalist"></datalist>
           </div>
-          <div class="form-group form-span-2">
+          <div class="form-group">
             <label for="fieldEmail">Email / Tài khoản đăng nhập <span class="req">*</span></label>
             <input type="text" id="fieldEmail" placeholder="vd: nguyenvana@gmail.com hoặc zoom.khach@meeting.vn" required />
+          </div>
+          <div class="form-group">
+            <label for="fieldAccountPassword">Mật khẩu tài khoản (ẩn ở trang Khách)</label>
+            <input type="text" id="fieldAccountPassword" placeholder="vd: Mật khẩu Zoom / Outlook / Gmail..." autocomplete="off" />
           </div>
 
           <div class="form-group">
@@ -632,10 +653,39 @@
     </div>
   </div>
 
+  <!-- Modal: Google Apps Script 2-Way Setup Guide -->
+  <div class="modal-backdrop hidden" id="appsScriptGuideModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Cài tự động ghi ngược vào Google Sheet (1 lần duy nhất)</h2>
+        <button type="button" class="modal-close" data-close="appsScriptGuideModal">&times;</button>
+      </div>
+      <div style="font-size:13.5px;line-height:1.55;margin-bottom:12px;">
+        <p style="margin-bottom:8px;">Để trang Admin tự động ghi <strong>Email + Mật khẩu + Ngày gia hạn</strong> vào Google Sheet mỗi khi bạn bấm Thêm/Sửa/Gia hạn:</p>
+        <ol style="padding-left:18px;margin:0 0 12px 0;">
+          <li>Mở Google Sheet của bạn → menu <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
+          <li>Bấm nút <strong>Chép mã Script</strong> bên dưới, xóa hết code cũ rồi dán đè vào và bấm <strong>Lưu (Ctrl+S)</strong>.</li>
+          <li>Bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới</strong> → chọn Loại: <strong>Ứng dụng web (Web app)</strong>:<br/>
+            • Thực thi dưới dạng: <strong>Tôi (Me)</strong> · Quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong>.
+          </li>
+          <li>Cấp quyền, sao chép link Web App (<code>https://script.google.com/macros/s/.../exec</code>) dán vào ô <strong>Link Apps Script Web App</strong> ở tab Sao lưu.</li>
+        </ol>
+        <div class="form-group">
+          <label for="appsScriptPreview">Mã Google Apps Script (<code>Code.gs</code>)</label>
+          <textarea id="appsScriptPreview" rows="8" readonly style="font-family:'JetBrains Mono',monospace;font-size:11.5px;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="appsScriptGuideModal">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btnCopyAppsScriptCode">📋 Chép mã Code.gs</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=5.1.1"></script>
-  <script src="js/sheets-sync.js?v=5.1.1"></script>
-  <script src="js/admin.js?v=5.1.1"></script>
+  <script src="js/store.js?v=5.2.0"></script>
+  <script src="js/sheets-sync.js?v=5.2.0"></script>
+  <script src="js/admin.js?v=5.2.0"></script>
 </body>
 </html>

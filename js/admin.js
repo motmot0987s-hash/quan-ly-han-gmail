@@ -310,6 +310,12 @@
     const price30 = Store.computePriceForDays(tier, 30, acc.customPrice, svc.key);
     const noteText = acc.note ? escapeHtml(acc.note) : "Chưa có ghi chú — bấm để thêm";
     const noteClass = acc.note ? "note-box" : "note-box is-empty";
+    const passHtml = acc.accountPassword
+      ? `<div class="internal-note-pill" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+           <span><strong>MK:</strong> ${escapeHtml(acc.accountPassword)}</span>
+           <button type="button" class="copy-pill" data-action="copy-pass" data-pass="${escapeHtml(acc.accountPassword)}">Copy MK</button>
+         </div>`
+      : "";
     const internalHtml = acc.internalNote
       ? `<div class="internal-note-pill"><strong>Nội bộ:</strong> ${escapeHtml(acc.internalNote)}</div>`
       : "";
@@ -373,6 +379,7 @@
           <span class="note-text">${noteText}</span>
         </div>
 
+        ${passHtml}
         ${internalHtml}
 
         <div class="card-action-row">
@@ -569,6 +576,22 @@
         $("sheetSyncStatus").textContent = "Chưa đồng bộ trực tiếp trong phiên này.";
       }
     }
+    if ($("appsScriptUrlInput")) {
+      $("appsScriptUrlInput").value = syncCfg.appsScriptUrl || "";
+    }
+    if ($("chkAutoPushSheet")) {
+      $("chkAutoPushSheet").checked = syncCfg.autoPushToSheet !== false;
+    }
+    if ($("appsScriptStatus")) {
+      if (syncCfg.appsScriptUrl) {
+        $("appsScriptStatus").textContent = syncCfg.lastPushAt
+          ? `Đã kết nối · Lần ghi ngược gần nhất: ${formatDateTime(syncCfg.lastPushAt)}`
+          : "Đã lưu link Apps Script (sẵn sàng tự động ghi ngược về Sheet).";
+      } else {
+        $("appsScriptStatus").textContent =
+          "Chưa gắn link Apps Script (vẫn lưu bình thường trên trình duyệt).";
+      }
+    }
 
     const history = Store.loadHistory();
     const listEl = $("historyList");
@@ -640,6 +663,7 @@
     $("fieldId").value = "";
     $("fieldService").value = state.serviceFilter !== "all" ? state.serviceFilter : "gmail";
     $("fieldEmail").value = "";
+    if ($("fieldAccountPassword")) $("fieldAccountPassword").value = "";
     $("fieldCustomer").value = presetCustomerName || "";
     $("fieldDays").value = "30";
     $("fieldTotalDays").value = "30";
@@ -663,6 +687,7 @@
     $("fieldId").value = acc.id;
     $("fieldService").value = Store.normalizeServiceKey(acc.service);
     $("fieldEmail").value = acc.email;
+    if ($("fieldAccountPassword")) $("fieldAccountPassword").value = acc.accountPassword || "";
     $("fieldCustomer").value = acc.customerName || "";
     $("fieldDays").value = String(days);
     $("fieldTotalDays").value = String(acc.totalDays || 30);
@@ -892,6 +917,29 @@
     }
   }
 
+  async function pushAccountToSheetIfEnabled(account, actionType) {
+    if (!account || !window.SheetSync) return;
+    const cfg = Store.getSheetSyncConfig();
+    if (!cfg.appsScriptUrl || !cfg.autoPushToSheet) return;
+    try {
+      const res = await window.SheetSync.pushAccountToGoogleSheet(
+        account,
+        actionType,
+        cfg.appsScriptUrl
+      );
+      Store.saveSheetSyncConfig({ lastPushAt: Date.now() });
+      renderBackupTab();
+      const tabName = (res && res.result && res.result.tab) || "Google Sheet";
+      showToast(`Đã đẩy tự động lên tab "${tabName}"!`, "success");
+    } catch (err) {
+      showToast(
+        "Đã lưu trên web nhưng chưa đẩy về Google Sheet: " +
+          ((err && err.message) || "Lỗi Apps Script"),
+        "error"
+      );
+    }
+  }
+
   function bindEvents() {
     // Admin Login
     $("loginForm").addEventListener("submit", async (e) => {
@@ -1019,6 +1067,13 @@
         } else {
           showToast(email);
         }
+      } else if (action === "copy-pass") {
+        const pass = target.getAttribute("data-pass");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(pass).then(() => showToast("Đã chép mật khẩu!", "success"));
+        } else {
+          showToast(pass);
+        }
       } else if (action === "edit") {
         openEditGmailModal(id);
       } else if (action === "renew") {
@@ -1102,6 +1157,7 @@
         if (res) {
           renderAll();
           showToast(`Đã duyệt & cộng +${res.request.requestedDays} ngày cho ${res.request.email}!`, "success");
+          if (res.account) pushAccountToSheetIfEnabled(res.account, "renew");
         }
       } else if (action === "reject") {
         Store.rejectRenewalRequest(id);
@@ -1143,6 +1199,7 @@
       const payload = {
         service: $("fieldService").value,
         email: $("fieldEmail").value.trim(),
+        accountPassword: $("fieldAccountPassword") ? $("fieldAccountPassword").value.trim() : "",
         customerName: $("fieldCustomer").value.trim() || "Khách lẻ",
         expiresAt: new Date($("fieldExpiresAt").value).getTime(),
         totalDays: Math.max(1, Number($("fieldTotalDays").value) || 30),
@@ -1157,17 +1214,19 @@
         return;
       }
 
+      let savedAcc;
       if (id) {
-        Store.updateAccount(id, payload);
+        savedAcc = Store.updateAccount(id, payload);
         showToast(`Đã cập nhật ${payload.email}`, "success");
       } else {
-        Store.addAccount(payload);
+        savedAcc = Store.addAccount(payload);
         showToast(`Đã thêm ${payload.email}`, "success");
       }
 
       closeModal("accountModal");
       state.lastRefreshAt = Date.now();
       renderAll();
+      if (savedAcc) pushAccountToSheetIfEnabled(savedAcc, "upsert");
     });
 
     // Quick Renew
@@ -1200,6 +1259,7 @@
       if (updated) {
         renderAll();
         showToast(`Đã gia hạn +${days} ngày cho ${updated.email}!`, "success");
+        pushAccountToSheetIfEnabled(updated, "renew");
       }
     });
 
@@ -1328,6 +1388,77 @@
     });
 
     $("btnExportCsv").addEventListener("click", exportCsv);
+
+    if ($("btnSaveAppsScript")) {
+      $("btnSaveAppsScript").addEventListener("click", () => {
+        const url = $("appsScriptUrlInput").value.trim();
+        const autoPush = $("chkAutoPushSheet") ? $("chkAutoPushSheet").checked : true;
+        Store.saveSheetSyncConfig({ appsScriptUrl: url, autoPushToSheet: autoPush });
+        renderBackupTab();
+        showToast(
+          url ? "Đã lưu link Apps Script!" : "Đã tắt liên kết Apps Script.",
+          "success"
+        );
+      });
+    }
+
+    if ($("chkAutoPushSheet")) {
+      $("chkAutoPushSheet").addEventListener("change", (e) => {
+        Store.saveSheetSyncConfig({ autoPushToSheet: e.target.checked });
+      });
+    }
+
+    if ($("btnTestAppsScript")) {
+      $("btnTestAppsScript").addEventListener("click", async () => {
+        const url = $("appsScriptUrlInput") ? $("appsScriptUrlInput").value.trim() : "";
+        if (!url) {
+          showToast("Vui lòng dán URL Apps Script Web App trước.", "error");
+          return;
+        }
+        const btn = $("btnTestAppsScript");
+        btn.disabled = true;
+        btn.textContent = "Đang kiểm tra...";
+        try {
+          const res = await window.SheetSync.pingAppsScript(url);
+          Store.saveSheetSyncConfig({
+            appsScriptUrl: url,
+            autoPushToSheet: $("chkAutoPushSheet") ? $("chkAutoPushSheet").checked : true,
+          });
+          renderBackupTab();
+          showToast(
+            `Kết nối thành công tới "${res.sheetName || "Google Sheet"}" (${(res.tabs || []).length} tab)!`,
+            "success"
+          );
+        } catch (err) {
+          showToast("Kết nối thất bại: " + ((err && err.message) || "Lỗi"), "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Kiểm tra kết nối";
+        }
+      });
+    }
+
+    if ($("btnOpenAppsScriptGuide")) {
+      $("btnOpenAppsScriptGuide").addEventListener("click", () => {
+        if ($("appsScriptPreview") && window.SheetSync) {
+          $("appsScriptPreview").value = window.SheetSync.APPS_SCRIPT_CODE;
+        }
+        openModal("appsScriptGuideModal");
+      });
+    }
+
+    if ($("btnCopyAppsScriptCode")) {
+      $("btnCopyAppsScriptCode").addEventListener("click", () => {
+        const code = window.SheetSync ? window.SheetSync.APPS_SCRIPT_CODE : "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast("Đã chép mã Code.gs!", "success"));
+        } else if ($("appsScriptPreview")) {
+          $("appsScriptPreview").select();
+          document.execCommand("copy");
+          showToast("Đã chép mã Code.gs!", "success");
+        }
+      });
+    }
 
     $("importFileInput").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];

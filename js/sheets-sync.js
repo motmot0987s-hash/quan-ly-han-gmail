@@ -182,6 +182,7 @@
         id: `gs_zoom_${accounts.length + 1}_${slugKey(email)}`,
         service: "zoom",
         email,
+        accountPassword: pass,
         customerId: "cust_gs_zoom_pro",
         customerName: "Khách Zoom Pro",
         expiresAt,
@@ -273,6 +274,7 @@
         id: `gs_o365ctv_${accounts.length + 1}_${slugKey(email)}`,
         service: "office365",
         email,
+        accountPassword: pass,
         customerId: ctvId,
         customerName: ctvName,
         expiresAt,
@@ -436,6 +438,7 @@
         id: `gs_o365fam_${famIndex}_${slugKey(famEmail)}`,
         service: "office365",
         email: famEmail,
+        accountPassword: pass,
         customerId: "cust_gs_ms365_fam_host",
         customerName: "MS365 Family Chủ",
         expiresAt: famExpiresAt,
@@ -551,10 +554,250 @@
     };
   }
 
+  function formatSheetDatesFromMs(expiresAt, createdAt) {
+    const exp = new Date(Number(expiresAt) || Date.now());
+    const now = new Date(Number(createdAt) || Date.now());
+    const p2 = (n) => String(n).padStart(2, "0");
+    return {
+      expDateStr: `${p2(exp.getDate())}/${p2(exp.getMonth() + 1)}/${exp.getFullYear()}`,
+      expShortStr: `${exp.getDate()}/${exp.getMonth() + 1}`,
+      timeStr: `${exp.getHours()}h${p2(exp.getMinutes())}`,
+      buyDateStr: `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`,
+      renewDateStr: `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`,
+    };
+  }
+
+  function extractPasswordHint(acc) {
+    if (acc && acc.accountPassword) return String(acc.accountPassword).trim();
+    const internal = String((acc && acc.internalNote) || "");
+    const m = internal.match(/MK(?:\s+(?:Zoom|Fam))?\s*:\s*([^|\r\n]+)/i);
+    return m ? m[1].trim() : "";
+  }
+
+  async function postToAppsScript(appsScriptUrl, payload) {
+    const cleanUrl = String(appsScriptUrl || "").trim();
+    if (!/^https:\/\/script\.google\.com\/macros\//i.test(cleanUrl)) {
+      throw new Error("URL Apps Script phải bắt đầu bằng https://script.google.com/macros/...");
+    }
+    const res = await fetch(cleanUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+      redirect: "follow",
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      throw new Error("Apps Script chưa trả về JSON hợp lệ (kiểm tra quyền truy cập: Bất kỳ ai / Anyone).");
+    }
+    if (!data || !data.ok) {
+      throw new Error((data && data.error) || "Apps Script báo lỗi không xác định.");
+    }
+    return data;
+  }
+
+  async function pingAppsScript(appsScriptUrl) {
+    return postToAppsScript(appsScriptUrl, { action: "ping" });
+  }
+
+  async function pushAccountToGoogleSheet(account, actionType, appsScriptUrl) {
+    if (!account || !account.email) return null;
+    const dates = formatSheetDatesFromMs(account.expiresAt, account.createdAt);
+    const tier =
+      global.GmailStore && global.GmailStore.getAccountTier
+        ? global.GmailStore.getAccountTier(account)
+        : "retail";
+    const loai =
+      account.totalDays >= 360
+        ? "1 năm"
+        : account.totalDays >= 175
+        ? "6 tháng"
+        : account.totalDays >= 85
+        ? "3 tháng"
+        : account.totalDays >= 28 && account.totalDays <= 32
+        ? "1 tháng"
+        : `${account.totalDays || 30} ngày`;
+
+    return postToAppsScript(appsScriptUrl, {
+      action: actionType || "upsert",
+      service: account.service || "gmail",
+      email: account.email,
+      password: extractPasswordHint(account),
+      customerName: account.customerName || "Khách lẻ",
+      tier,
+      totalDays: account.totalDays || 30,
+      loai,
+      orderCode: account.orderCode || "",
+      note: account.note || "",
+      expDateStr: dates.expDateStr,
+      expShortStr: dates.expShortStr,
+      timeStr: dates.timeStr,
+      buyDateStr: dates.buyDateStr,
+      renewDateStr: dates.renewDateStr,
+    });
+  }
+
+  const APPS_SCRIPT_CODE = `function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function normalizeEmail(val) {
+  return String(val || "").trim().toLowerCase();
+}
+
+function findRowByColValue(sheet, col1Based, targetEmail, startRow) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < startRow) return -1;
+  var values = sheet.getRange(startRow, col1Based, lastRow - startRow + 1, 1).getValues();
+  var cleanTarget = normalizeEmail(targetEmail);
+  for (var i = 0; i < values.length; i++) {
+    if (normalizeEmail(values[i][0]) === cleanTarget) return startRow + i;
+  }
+  return -1;
+}
+
+function upsertZoom(ss, payload) {
+  var sheet = ss.getSheetByName("Zoom pro") || ss.getSheets()[0];
+  var rowIdx = findRowByColValue(sheet, 1, payload.email, 2);
+  var loai = payload.loai || (payload.totalDays ? payload.totalDays + " ngày" : "1 tháng");
+  if (rowIdx > 0) {
+    if (payload.password) sheet.getRange(rowIdx, 2).setValue(payload.password);
+    if (payload.timeStr) sheet.getRange(rowIdx, 3).setValue(payload.timeStr);
+    if (payload.renewDateStr) sheet.getRange(rowIdx, 5).setValue(payload.renewDateStr);
+    if (payload.expDateStr) sheet.getRange(rowIdx, 6).setValue(payload.expDateStr);
+    if (loai) sheet.getRange(rowIdx, 7).setValue(loai);
+    if (payload.note) sheet.getRange(rowIdx, 8).setValue(payload.note);
+    if (payload.orderCode) sheet.getRange(rowIdx, 10).setValue(payload.orderCode);
+    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+  }
+  sheet.appendRow([
+    payload.email, payload.password || "", payload.timeStr || "",
+    payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || "",
+    loai, payload.note || "", payload.action === "renew" ? "Gia hạn từ Web" : "Thêm từ Web", payload.orderCode || ""
+  ]);
+  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+}
+
+function upsertMs365Ctv(ss, payload, fallbackBranchName) {
+  var sheet = ss.getSheetByName("MS365");
+  if (!sheet) return upsertGenericTab(ss, "MS365", payload);
+  var startRow = String(sheet.getRange(1, 2).getValue() || "").trim().toLowerCase() === "username" ? 2 : 3;
+  var rowIdx = findRowByColValue(sheet, 2, payload.email, startRow);
+  var loai = payload.loai || (payload.totalDays >= 360 ? "1 năm" : (payload.totalDays || 30) + " ngày");
+  var ctvName = payload.customerName || fallbackBranchName || "CTV";
+  if (rowIdx > 0) {
+    if (loai) sheet.getRange(rowIdx, 1).setValue(loai);
+    if (payload.password) sheet.getRange(rowIdx, 3).setValue(payload.password);
+    if (payload.timeStr) sheet.getRange(rowIdx, 4).setValue(payload.timeStr);
+    if (payload.renewDateStr) sheet.getRange(rowIdx, 6).setValue(payload.renewDateStr);
+    if (payload.expDateStr) sheet.getRange(rowIdx, 7).setValue(payload.expDateStr);
+    if (ctvName) sheet.getRange(rowIdx, 10).setValue(ctvName);
+    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+  }
+  sheet.appendRow([
+    loai, payload.email, payload.password || "", payload.timeStr || "",
+    payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || "", "", "", ctvName
+  ]);
+  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+}
+
+function upsertMs365Retail(ss, payload) {
+  var sheet = ss.getSheetByName("Khách lẻ MS365");
+  if (!sheet) return upsertMs365Ctv(ss, payload, "Khách lẻ MS365");
+  var startRow = String(sheet.getRange(1, 2).getValue() || "").trim().toLowerCase() === "username" ? 2 : 3;
+  if (payload.customerName === "MS365 Family Chủ") {
+    var hostRow = findRowByColValue(sheet, 2, payload.email, startRow);
+    if (hostRow > 0) {
+      if (payload.password) sheet.getRange(hostRow, 3).setValue(payload.password);
+      if (payload.timeStr) sheet.getRange(hostRow, 4).setValue(payload.timeStr);
+      if (payload.renewDateStr) sheet.getRange(hostRow, 6).setValue(payload.renewDateStr);
+      if (payload.expDateStr) sheet.getRange(hostRow, 7).setValue(payload.expDateStr);
+      return { tab: sheet.getName(), mode: "updated", row: hostRow };
+    }
+    sheet.appendRow(["", payload.email, payload.password || "", payload.timeStr || "", payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || ""]);
+    return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+  }
+  var lastRow = sheet.getLastRow();
+  if (lastRow >= startRow) {
+    var slotCols = [10, 12, 14, 16, 18];
+    var target = normalizeEmail(payload.email);
+    var grid = sheet.getRange(startRow, 1, lastRow - startRow + 1, 18).getValues();
+    for (var r = 0; r < grid.length; r++) {
+      for (var c = 0; c < slotCols.length; c++) {
+        if (normalizeEmail(grid[r][slotCols[c] - 1]) === target) {
+          var sRow = startRow + r;
+          if (payload.action === "renew" && (payload.expShortStr || payload.expDateStr)) {
+            sheet.getRange(sRow, slotCols[c] - 1).setValue(payload.expShortStr || payload.expDateStr);
+          }
+          return { tab: sheet.getName(), mode: "updated_slot", row: sRow };
+        }
+      }
+    }
+  }
+  return upsertMs365Ctv(ss, payload, "Khách lẻ MS365");
+}
+
+function upsertGenericTab(ss, tabName, payload) {
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) {
+    sheet = ss.insertSheet(tabName);
+    sheet.appendRow(["Email / Tài khoản", "Mật khẩu", "Nhánh khách hàng", "Luồng", "Ngày hết hạn", "Giờ", "Chu kỳ (ngày)", "Mã đơn", "Ghi chú", "Cập nhật lúc"]);
+  }
+  var rowIdx = findRowByColValue(sheet, 1, payload.email, 2);
+  var nowStr = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone() || "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm");
+  var tierLabel = payload.tier === "ctv" ? "CTV" : "Khách lẻ";
+  if (rowIdx > 0) {
+    if (payload.password) sheet.getRange(rowIdx, 2).setValue(payload.password);
+    sheet.getRange(rowIdx, 3).setValue(payload.customerName || "Khách lẻ");
+    sheet.getRange(rowIdx, 4).setValue(tierLabel);
+    sheet.getRange(rowIdx, 5).setValue(payload.expDateStr || "");
+    sheet.getRange(rowIdx, 6).setValue(payload.timeStr || "");
+    sheet.getRange(rowIdx, 7).setValue(payload.totalDays || 30);
+    sheet.getRange(rowIdx, 8).setValue(payload.orderCode || "");
+    sheet.getRange(rowIdx, 9).setValue(payload.note || "");
+    sheet.getRange(rowIdx, 10).setValue(nowStr);
+    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+  }
+  sheet.appendRow([payload.email, payload.password || "", payload.customerName || "Khách lẻ", tierLabel, payload.expDateStr || "", payload.timeStr || "", payload.totalDays || 30, payload.orderCode || "", payload.note || "", nowStr]);
+  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+}
+
+function doGet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return jsonResponse({ ok: true, sheetName: ss.getName(), tabs: ss.getSheets().map(function (s) { return s.getName(); }) });
+}
+
+function doPost(e) {
+  try {
+    var payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (payload.action === "ping") {
+      return jsonResponse({ ok: true, sheetName: ss.getName(), tabs: ss.getSheets().map(function (s) { return s.getName(); }) });
+    }
+    if (!payload.email) return jsonResponse({ ok: false, error: "Thiếu email/tài khoản." });
+    var svc = String(payload.service || "gmail").toLowerCase();
+    var result = svc === "zoom"
+      ? upsertZoom(ss, payload)
+      : svc === "office365"
+      ? ((payload.customerName === "MS365 Family Chủ" || payload.customerName === "Khách lẻ MS365") ? upsertMs365Retail(ss, payload) : upsertMs365Ctv(ss, payload))
+      : upsertGenericTab(ss, "Gmail", payload);
+    return jsonResponse({ ok: true, result: result });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err) });
+  }
+}`;
+
   global.SheetSync = {
     DEFAULT_SHEET_URL,
     DEFAULT_SHEET_ID,
+    APPS_SCRIPT_CODE,
     extractSheetId,
     syncFromGoogleSheet,
+    pingAppsScript,
+    pushAccountToGoogleSheet,
   };
 })(window);
