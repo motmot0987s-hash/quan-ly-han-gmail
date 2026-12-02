@@ -974,19 +974,19 @@
   function getContactConfig() {
     const raw = localStorage.getItem(CONTACT_CONFIG_KEY);
     const parsed = safeParse(raw, null);
-    if (parsed && typeof parsed === "object") {
+    if (parsed && typeof parsed === "object" && parsed.zaloInput !== "https://zalo.me/g/jxlwik361") {
       return {
         zaloInput: String(parsed.zaloInput || ""),
         zaloUrl: normalizeZaloUrl(parsed.zaloInput || parsed.zaloUrl || ""),
-        zaloLabel: String(parsed.zaloLabel || "Nhắn Zalo hỗ trợ").trim(),
+        zaloLabel: String(parsed.zaloLabel || "Nhắn Zalo: 0396891837").trim(),
         shopUrl: String(parsed.shopUrl || "").trim(),
       };
     }
     return {
-      zaloInput: "https://zalo.me/g/jxlwik361",
-      zaloUrl: "https://zalo.me/g/jxlwik361",
-      zaloLabel: "Nhắn Zalo hỗ trợ",
-      shopUrl: "https://taikhoansieure.vn/",
+      zaloInput: "0396891837",
+      zaloUrl: "https://zalo.me/0396891837",
+      zaloLabel: "Nhắn Zalo: 0396891837",
+      shopUrl: "",
     };
   }
 
