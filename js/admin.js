@@ -113,6 +113,10 @@
       const cfg = Store.getAdminConfig();
       $("footerAdminUser").textContent = cfg.username;
       $("newAdminUser").value = cfg.username;
+      const contactCfg = Store.getContactConfig();
+      $("cfgZaloInput").value = contactCfg.zaloInput || "";
+      $("cfgZaloLabel").value = contactCfg.zaloLabel || "Nhắn Zalo hỗ trợ";
+      $("cfgShopUrl").value = contactCfg.shopUrl || "";
       renderAll();
     }
   }
@@ -305,9 +309,14 @@
 
         ${internalHtml}
 
-        <button type="button" class="card-renew-btn" data-action="renew" data-id="${escapeHtml(acc.id)}">
-          GIA HẠN
-        </button>
+        <div class="card-action-row">
+          <button type="button" class="card-renew-btn" data-action="renew" data-id="${escapeHtml(acc.id)}">
+            GIA HẠN
+          </button>
+          <button type="button" class="card-zalo-btn" data-action="zalo-remind" data-id="${escapeHtml(acc.id)}" title="Chép lời nhắc hết hạn &amp; mở Zalo khách">
+            Nhắn Zalo
+          </button>
+        </div>
       </article>
     `;
   }
@@ -390,6 +399,11 @@
             <div class="customer-actions">
               <button type="button" class="btn btn-sm btn-outline" data-cust-action="view-gmails" data-name="${escapeHtml(c.name)}">Xem Gmail (${owned.length})</button>
               <button type="button" class="btn btn-sm btn-primary" data-cust-action="add-gmail" data-name="${escapeHtml(c.name)}">+ Gán Gmail</button>
+              ${
+                Store.normalizeZaloUrl(c.contact)
+                  ? `<button type="button" class="btn btn-sm btn-zalo-soft" data-cust-action="zalo-chat" data-id="${escapeHtml(c.id)}">Nhắn Zalo</button>`
+                  : ""
+              }
             </div>
           </article>
         `;
@@ -795,6 +809,8 @@
         openEditGmailModal(id);
       } else if (action === "renew") {
         openRenewModal(id);
+      } else if (action === "zalo-remind") {
+        openZaloReminderForAccount(id);
       } else if (action === "delete") {
         const acc = Store.loadAccounts().find((a) => a.id === id);
         if (acc && confirm(`Xóa Gmail ${acc.email}?`)) {
@@ -843,6 +859,8 @@
         $("customerFilter").value = state.customerFilter;
       } else if (action === "add-gmail") {
         openAddGmailModal(target.getAttribute("data-name"));
+      } else if (action === "zalo-chat") {
+        openZaloForCustomer(target.getAttribute("data-id"));
       }
     });
 
@@ -1034,6 +1052,23 @@
       }
     });
 
+    // Zalo & Shop Contact Config Form
+    $("contactConfigForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const saved = Store.saveContactConfig({
+        zaloInput: $("cfgZaloInput").value,
+        zaloLabel: $("cfgZaloLabel").value,
+        shopUrl: $("cfgShopUrl").value,
+      });
+      renderBackupTab();
+      showToast(
+        saved.zaloUrl
+          ? `Đã lưu link Zalo: ${saved.zaloUrl}`
+          : "Đã lưu cấu hình (link Zalo đang tắt).",
+        "success"
+      );
+    });
+
     // Backup & History
     $("btnClearHistory").addEventListener("click", () => {
       Store.clearHistory();
@@ -1077,6 +1112,42 @@
         if (e.target === backdrop) backdrop.classList.add("hidden");
       });
     });
+  }
+
+  function openZaloForCustomer(custId) {
+    const cust = Store.loadCustomers().find((c) => c.id === custId);
+    if (!cust) return;
+    const zaloUrl = Store.normalizeZaloUrl(cust.contact);
+    if (!zaloUrl) {
+      showToast("Khách hàng chưa có SĐT hoặc link Zalo hợp lệ.", "error");
+      return;
+    }
+    window.open(zaloUrl, "_blank", "noopener");
+  }
+
+  function openZaloReminderForAccount(accountId) {
+    const acc = Store.loadAccounts().find((a) => a.id === accountId);
+    if (!acc) return;
+    const cust = Store.loadCustomers().find((c) => c.id === acc.customerId);
+    const custZalo = cust ? Store.normalizeZaloUrl(cust.contact) : "";
+    const fallbackZalo = Store.getContactConfig().zaloUrl;
+    const targetUrl = custZalo || fallbackZalo;
+
+    const msg =
+      `Chào ${acc.customerName || "bạn"}, tài khoản Gmail ${acc.email}` +
+      (acc.orderCode ? ` (đơn ${acc.orderCode})` : "") +
+      ` có hạn đến ${formatDateTime(acc.expiresAt)}. Bạn có muốn gia hạn thêm không ạ?`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+    }
+
+    if (!targetUrl) {
+      showToast("Đã chép lời nhắc! (Khách chưa có SĐT Zalo để mở thẳng)", "success");
+      return;
+    }
+    showToast("Đã chép tin nhắn nhắc hạn! Chỉ cần Dán vào Zalo.", "success");
+    window.open(targetUrl, "_blank", "noopener");
   }
 
   function init() {

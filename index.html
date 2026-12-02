@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.1.0" />
 </head>
 <body>
   <!-- Customer Gate (Branch Login OR Exact Gmail Check) -->
@@ -17,7 +17,10 @@
         <span class="pulse-dot" aria-hidden="true"></span>
         <span>THỜI HẠN TÀI KHOẢN GMAIL</span>
       </div>
-      <a href="admin.html" class="btn btn-outline btn-link-external">Quản trị Admin &rarr;</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="https://zalo.me/g/jxlwik361" target="_blank" rel="noopener" id="zaloTopBtn" class="btn btn-zalo-soft btn-link-external">Nhắn Zalo hỗ trợ</a>
+        <a href="admin.html" class="btn btn-outline btn-link-external">Quản trị Admin &rarr;</a>
+      </div>
     </div>
 
     <div class="gate-center">
@@ -215,9 +218,10 @@
           </div>
         </div>
 
-        <div class="modal-footer">
+        <div class="modal-footer" style="flex-wrap:wrap;">
           <button type="button" class="btn btn-outline" data-close="requestModal">Hủy</button>
-          <button type="submit" class="btn btn-primary">Gửi yêu cầu gia hạn</button>
+          <button type="button" class="btn btn-zalo" id="btnSubmitAndZalo">Gửi &amp; Nhắn Zalo</button>
+          <button type="submit" class="btn btn-primary">Gửi yêu cầu</button>
         </div>
       </form>
     </div>
@@ -237,9 +241,15 @@
     </div>
   </div>
 
+  <!-- Floating Zalo Contact Button -->
+  <a href="https://zalo.me/g/jxlwik361" target="_blank" rel="noopener" id="zaloFloatingBtn" class="zalo-fab">
+    <span class="zalo-fab-badge">Zalo</span>
+    <span id="zaloFabLabel">Nhắn Zalo hỗ trợ</span>
+  </a>
+
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=3.0.0"></script>
-  <script src="js/app.js?v=3.0.0"></script>
+  <script src="js/store.js?v=3.1.0"></script>
+  <script src="js/app.js?v=3.1.0"></script>
 </body>
 </html>

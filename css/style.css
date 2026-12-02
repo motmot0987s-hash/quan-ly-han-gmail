@@ -1713,3 +1713,104 @@ body {
   box-shadow: var(--shadow-sm);
   max-width: 540px;
 }
+
+/* === Floating Zalo Widget & Zalo Buttons === */
+.btn-zalo {
+  background: #0068ff;
+  color: #fff;
+  border-color: #0068ff;
+  text-decoration: none;
+}
+
+.btn-zalo:hover {
+  background: #0054d1;
+  border-color: #0054d1;
+}
+
+.btn-zalo-soft {
+  background: #eff6ff;
+  color: #0068ff;
+  border-color: #bfdbfe;
+  text-decoration: none;
+}
+
+.btn-zalo-soft:hover {
+  background: #0068ff;
+  color: #fff;
+  border-color: #0068ff;
+}
+
+.zalo-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: #0068ff;
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 10px 25px rgba(0, 104, 255, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zalo-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(0, 104, 255, 0.38);
+}
+
+.zalo-fab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  color: #0068ff;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+.toast-container {
+  bottom: 74px;
+}
+
+.card-action-row {
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.card-action-row .card-renew-btn {
+  margin-top: 0;
+  flex: 1;
+}
+
+.card-zalo-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #0068ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.card-zalo-btn:hover {
+  background: #0068ff;
+  border-color: #0068ff;
+  color: #fff;
+}

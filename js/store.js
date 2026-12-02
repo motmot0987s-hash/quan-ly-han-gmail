@@ -14,6 +14,7 @@
   const ADMIN_CONFIG_KEY = "gmail_expiry_tracker_admin_cfg_v3";
   const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
+  const CONTACT_CONFIG_KEY = "gmail_expiry_tracker_contact_v3";
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -954,6 +955,57 @@
     localStorage.removeItem(ADMIN_SESSION_KEY);
   }
 
+  // Zalo & Shop Contact Helpers
+  function normalizeZaloUrl(rawInput) {
+    const clean = String(rawInput || "").trim();
+    if (!clean) return "";
+    if (/^https?:\/\//i.test(clean)) return clean;
+    if (/^zalo\.me\//i.test(clean)) return "https://" + clean;
+    // Strip formatting characters to detect a Vietnamese phone number
+    let digits = clean.replace(/[^0-9+]/g, "");
+    if (digits.startsWith("+84")) digits = "0" + digits.slice(3);
+    if (digits.startsWith("84") && digits.length >= 10) digits = "0" + digits.slice(2);
+    if (/^0\d{8,10}$/.test(digits)) {
+      return "https://zalo.me/" + digits;
+    }
+    return "";
+  }
+
+  function getContactConfig() {
+    const raw = localStorage.getItem(CONTACT_CONFIG_KEY);
+    const parsed = safeParse(raw, null);
+    if (parsed && typeof parsed === "object") {
+      return {
+        zaloInput: String(parsed.zaloInput || ""),
+        zaloUrl: normalizeZaloUrl(parsed.zaloInput || parsed.zaloUrl || ""),
+        zaloLabel: String(parsed.zaloLabel || "Nhắn Zalo hỗ trợ").trim(),
+        shopUrl: String(parsed.shopUrl || "").trim(),
+      };
+    }
+    return {
+      zaloInput: "https://zalo.me/g/jxlwik361",
+      zaloUrl: "https://zalo.me/g/jxlwik361",
+      zaloLabel: "Nhắn Zalo hỗ trợ",
+      shopUrl: "https://taikhoansieure.vn/",
+    };
+  }
+
+  function saveContactConfig(payload) {
+    const next = {
+      zaloInput: String(payload.zaloInput || "").trim(),
+      zaloUrl: normalizeZaloUrl(payload.zaloInput),
+      zaloLabel: String(payload.zaloLabel || "Nhắn Zalo hỗ trợ").trim(),
+      shopUrl: String(payload.shopUrl || "").trim(),
+    };
+    localStorage.setItem(CONTACT_CONFIG_KEY, JSON.stringify(next));
+    pushHistory({
+      action: "Cập nhật Zalo",
+      email: next.zaloUrl || "Đã tắt link Zalo",
+      detail: next.shopUrl || next.zaloLabel,
+    });
+    return next;
+  }
+
   global.GmailStore = {
     DAY_MS,
     loadAccounts,
@@ -990,5 +1042,8 @@
     changeAdminCredentials,
     isAdminLoggedIn,
     logoutAdmin,
+    normalizeZaloUrl,
+    getContactConfig,
+    saveContactConfig,
   };
 })(window);

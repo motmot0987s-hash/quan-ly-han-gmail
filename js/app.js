@@ -264,9 +264,14 @@
 
         ${pendingBanner}
 
-        <button type="button" class="card-renew-btn" data-action="request-renew" data-id="${escapeHtml(acc.id)}">
-          ${pendingReq ? "GỬI LẠI YÊU CẦU" : "YÊU CẦU GIA HẠN"}
-        </button>
+        <div class="card-action-row">
+          <button type="button" class="card-renew-btn" data-action="request-renew" data-id="${escapeHtml(acc.id)}">
+            ${pendingReq ? "GỬI LẠI YÊU CẦU" : "YÊU CẦU GIA HẠN"}
+          </button>
+          <button type="button" class="card-zalo-btn" data-action="zalo-card" data-id="${escapeHtml(acc.id)}" title="Chép thông tin Gmail & mở Zalo shop">
+            Zalo
+          </button>
+        </div>
       </article>
     `;
   }
@@ -504,6 +509,8 @@
         }
       } else if (action === "request-renew") {
         openRequestModal(target.getAttribute("data-id"));
+      } else if (action === "zalo-card") {
+        openZaloForAccount(target.getAttribute("data-id"));
       }
     });
 
@@ -518,15 +525,12 @@
 
     $("requestForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const req = Store.submitRenewalRequest({
-        accountId: $("reqAccountId").value,
-        requestedDays: Number($("reqDaysInput").value) || 30,
-        contactInfo: $("reqContact").value.trim(),
-        note: $("reqNote").value.trim(),
-      });
-      closeModal("requestModal");
-      renderDashboard();
-      showToast(`Đã gửi yêu cầu gia hạn +${req.requestedDays} ngày cho ${req.email}!`, "success");
+      handleSubmitRenewal(false);
+    });
+
+    $("btnSubmitAndZalo").addEventListener("click", () => {
+      if (!$("requestForm").reportValidity()) return;
+      handleSubmitRenewal(true);
     });
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -539,7 +543,75 @@
     });
   }
 
+  function syncContactWidgets() {
+    const cfg = Store.getContactConfig();
+    const hasZalo = Boolean(cfg.zaloUrl);
+    const fab = $("zaloFloatingBtn");
+    const topBtn = $("zaloTopBtn");
+    if (fab) {
+      fab.classList.toggle("hidden", !hasZalo);
+      if (hasZalo) {
+        fab.href = cfg.zaloUrl;
+        $("zaloFabLabel").textContent = cfg.zaloLabel || "Nhắn Zalo hỗ trợ";
+      }
+    }
+    if (topBtn) {
+      topBtn.classList.toggle("hidden", !hasZalo);
+      if (hasZalo) {
+        topBtn.href = cfg.zaloUrl;
+        topBtn.textContent = cfg.zaloLabel || "Nhắn Zalo hỗ trợ";
+      }
+    }
+  }
+
+  function openZaloWithMessage(msgText, targetUrl) {
+    const cfg = Store.getContactConfig();
+    const url = targetUrl || cfg.zaloUrl;
+    if (!url) {
+      showToast("Admin chưa cấu hình số/link Zalo nhận tin.", "error");
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && msgText) {
+      navigator.clipboard.writeText(msgText).catch(() => {});
+    }
+    showToast("Đã chép sẵn tin nhắn — chỉ cần Dán (Ctrl+V) vào Zalo!", "success");
+    window.open(url, "_blank", "noopener");
+  }
+
+  function openZaloForAccount(accountId) {
+    const acc = Store.loadAccounts().find((a) => a.id === accountId);
+    if (!acc) return;
+    const msg =
+      `Chào shop, mình cần kiểm tra/gia hạn Gmail: ${acc.email}` +
+      ` | Nhánh: ${acc.customerName || "Khách lẻ"}` +
+      (acc.orderCode ? ` | Mã đơn: ${acc.orderCode}` : "") +
+      ` | Hạn hiện tại: ${formatDateTime(acc.expiresAt)}. Nhờ shop hỗ trợ giúp nhé!`;
+    openZaloWithMessage(msg);
+  }
+
+  function handleSubmitRenewal(openZaloAfter) {
+    const req = Store.submitRenewalRequest({
+      accountId: $("reqAccountId").value,
+      requestedDays: Number($("reqDaysInput").value) || 30,
+      contactInfo: $("reqContact").value.trim(),
+      note: $("reqNote").value.trim(),
+    });
+    closeModal("requestModal");
+    renderDashboard();
+    if (openZaloAfter) {
+      const msg =
+        `Chào shop, mình cần gia hạn Gmail: ${req.email}` +
+        ` | Gói: +${req.requestedDays} ngày` +
+        (req.contactInfo ? ` | Liên hệ: ${req.contactInfo}` : "") +
+        (req.note ? ` | Ghi chú: ${req.note}` : "");
+      openZaloWithMessage(msg);
+    } else {
+      showToast(`Đã gửi yêu cầu gia hạn +${req.requestedDays} ngày cho ${req.email}!`, "success");
+    }
+  }
+
   function init() {
+    syncContactWidgets();
     bindEvents();
     syncSessionView();
     tickLiveCountdowns();

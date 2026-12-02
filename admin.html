@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.0.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.1.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -258,6 +258,30 @@
             </form>
           </div>
 
+          <div class="panel-card">
+            <h3>Cấu hình Liên hệ Zalo &amp; Shop</h3>
+            <p class="hint-text" style="margin-bottom:12px;">
+              Nhập SĐT Zalo (vd <code>0901234567</code>) hoặc link nhóm/OA Zalo (vd <code>https://zalo.me/g/jxlwik361</code>) để khách bấm nhắn trực tiếp trên trang tra cứu.
+            </p>
+            <form id="contactConfigForm">
+              <div class="form-group">
+                <label for="cfgZaloInput">SĐT hoặc Link Zalo nhận tin</label>
+                <input type="text" id="cfgZaloInput" placeholder="vd: 0901234567 hoặc https://zalo.me/g/..." />
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="cfgZaloLabel">Chữ trên nút Zalo</label>
+                  <input type="text" id="cfgZaloLabel" placeholder="Nhắn Zalo hỗ trợ" />
+                </div>
+                <div class="form-group">
+                  <label for="cfgShopUrl">Link Website / Shop</label>
+                  <input type="url" id="cfgShopUrl" placeholder="https://taikhoansieure.vn/" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-zalo" style="width:100%;">Lưu cấu hình Zalo &amp; Shop</button>
+            </form>
+          </div>
+
           <div class="backup-box">
             <h3>Xuất dữ liệu toàn hệ thống</h3>
             <p>Sao lưu toàn bộ Gmail, Nhánh khách hàng, Yêu cầu và Nhật ký.</p>
@@ -495,7 +519,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=3.0.0"></script>
-  <script src="js/admin.js?v=3.0.0"></script>
+  <script src="js/store.js?v=3.1.0"></script>
+  <script src="js/admin.js?v=3.1.0"></script>
 </body>
 </html>
