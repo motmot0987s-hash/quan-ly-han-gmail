@@ -68,44 +68,6 @@
     $(id).classList.add("hidden");
   }
 
-  function renderGateShortcuts() {
-    const hasDemo = Store.hasDemoData();
-    const branchBox = $("demoBranchShortcuts");
-    const emailBox = $("demoEmailShortcuts");
-
-    if (!hasDemo) {
-      branchBox.classList.add("hidden");
-      emailBox.classList.add("hidden");
-      return;
-    }
-
-    const customers = Store.loadCustomers().filter((c) => c.isDemo);
-    if (customers.length > 0) {
-      branchBox.classList.remove("hidden");
-      $("demoBranchButtons").innerHTML = customers
-        .map(
-          (c) =>
-            `<button type="button" class="chip-btn" data-demo-branch="${escapeHtml(c.username)}">${escapeHtml(
-              c.name
-            )} (${escapeHtml(c.username)})</button>`
-        )
-        .join("");
-    }
-
-    const demoAccounts = Store.loadAccounts().filter((a) => a.isDemo).slice(0, 3);
-    if (demoAccounts.length > 0) {
-      emailBox.classList.remove("hidden");
-      $("demoEmailButtons").innerHTML = demoAccounts
-        .map(
-          (a) =>
-            `<button type="button" class="chip-btn" data-demo-email="${escapeHtml(a.email)}">${escapeHtml(
-              a.email
-            )}</button>`
-        )
-        .join("");
-    }
-  }
-
   function syncSessionView() {
     const session = Store.getCustomerSession();
     const loggedIn = Boolean(session);
@@ -114,7 +76,6 @@
     $("customerDashView").classList.toggle("hidden", !loggedIn);
 
     if (!loggedIn) {
-      renderGateShortcuts();
       return;
     }
 
@@ -440,20 +401,6 @@
       showToast(`Chào ${session.customerName}! Đã mở nhánh Gmail của bạn.`, "success");
     });
 
-    // Demo branch quick click
-    $("demoBranchButtons").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-demo-branch]");
-      if (!btn) return;
-      const u = btn.getAttribute("data-demo-branch");
-      $("custLoginUser").value = u;
-      $("custLoginPass").value = "123456";
-      const session = Store.loginCustomerBranch(u, "123456");
-      if (session) {
-        syncSessionView();
-        showToast(`Đã vào nhanh nhánh ${session.customerName}`, "success");
-      }
-    });
-
     // Exact email check
     $("emailCheckForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -467,18 +414,6 @@
       $("gateError").classList.add("hidden");
       syncSessionView();
       showToast(`Đang hiển thị thời hạn cho ${res.session.email}`, "success");
-    });
-
-    // Demo exact email quick click
-    $("demoEmailButtons").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-demo-email]");
-      if (!btn) return;
-      const email = btn.getAttribute("data-demo-email");
-      $("checkExactEmail").value = email;
-      const res = Store.startExactEmailSession(email);
-      if (res && res.found) {
-        syncSessionView();
-      }
     });
 
     // Customer logout
