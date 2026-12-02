@@ -2005,3 +2005,17 @@ body {
   color: var(--text);
   box-shadow: var(--shadow-sm);
 }
+
+/* Card head badge alignment polish */
+.card-head {
+  align-items: flex-start;
+}
+
+.card-head-right {
+  flex-shrink: 0;
+}
+
+.status-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

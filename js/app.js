@@ -446,6 +446,13 @@
       state.search = "";
       $("searchInput").value = "";
       state.filter = "all";
+      state.serviceFilter = "all";
+      document.querySelectorAll("#custServiceTabs .service-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-service") === "all");
+      });
+      document.querySelectorAll("#statusFilterGroup .filter-pill").forEach((p) => {
+        p.classList.toggle("active", p.getAttribute("data-filter") === "all");
+      });
       syncSessionView();
     });
 
