@@ -9,6 +9,8 @@
 
   const Store = window.GmailStore;
 
+  const PAGE_SIZE = 60;
+
   const state = {
     activeTab: "gmail", // gmail | customers | requests | backup
     serviceFilter: "all", // all | gmail | zoom | office365
@@ -18,6 +20,7 @@
     customerFilter: "all",
     filter: "all",
     sort: "soonest",
+    displayLimit: PAGE_SIZE,
     customerSearch: "",
     requestStatusFilter: "all",
     lastRefreshAt: Date.now(),
@@ -262,18 +265,35 @@
       return a.acc.expiresAt - b.acc.expiresAt;
     });
 
-    $("visibleCount").textContent = `${filtered.length} tài khoản đang hiển thị`;
-
     const grid = $("cardsGrid");
     const empty = $("emptyGmail");
+    const loadMoreBar = $("adminLoadMoreBar");
+
     if (filtered.length === 0) {
+      $("visibleCount").textContent = "0 tài khoản đang hiển thị";
       grid.innerHTML = "";
       empty.classList.remove("hidden");
+      if (loadMoreBar) loadMoreBar.classList.add("hidden");
       return;
     }
 
+    const visibleItems = filtered.slice(0, state.displayLimit);
+    const remaining = filtered.length - visibleItems.length;
+    $("visibleCount").textContent = remaining > 0
+      ? `Hiển thị ${visibleItems.length} / ${filtered.length} tài khoản (ưu tiên sắp hết hạn trước)`
+      : `${filtered.length} tài khoản đang hiển thị`;
+
     empty.classList.add("hidden");
-    grid.innerHTML = filtered.map(({ acc, status }) => buildAdminCardHtml(acc, status)).join("");
+    grid.innerHTML = visibleItems.map(({ acc, status }) => buildAdminCardHtml(acc, status)).join("");
+
+    if (loadMoreBar) {
+      loadMoreBar.classList.toggle("hidden", remaining <= 0);
+      if (remaining > 0) {
+        const nextStep = Math.min(PAGE_SIZE, remaining);
+        $("btnLoadMore").textContent = `Hiển thị thêm (+${nextStep})`;
+        $("btnShowAll").textContent = `Hiển thị tất cả (${filtered.length})`;
+      }
+    }
   }
 
   function buildAdminCardHtml(acc, status) {
@@ -845,6 +865,7 @@
         document.querySelectorAll("#adminServiceTabs .service-tab-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.serviceFilter = btn.getAttribute("data-service");
+        state.displayLimit = PAGE_SIZE;
         renderGmailTab();
       });
     });
@@ -852,17 +873,20 @@
     // Gmail filters
     $("tierFilter").addEventListener("change", (e) => {
       state.tierFilter = e.target.value;
+      state.displayLimit = PAGE_SIZE;
       renderGmailTab();
     });
 
     $("customerFilter").addEventListener("change", (e) => {
       state.customerFilter = e.target.value;
+      state.displayLimit = PAGE_SIZE;
       renderGmailTab();
     });
 
     $("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value;
       $("btnClearSearch").classList.toggle("hidden", !state.search);
+      state.displayLimit = PAGE_SIZE;
       renderGmailTab();
     });
 
@@ -870,6 +894,7 @@
       state.search = "";
       $("searchInput").value = "";
       $("btnClearSearch").classList.add("hidden");
+      state.displayLimit = PAGE_SIZE;
       renderGmailTab();
     });
 
@@ -878,6 +903,7 @@
         document.querySelectorAll(".sort-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.sort = btn.getAttribute("data-sort");
+        state.displayLimit = PAGE_SIZE;
         renderGmailTab();
       });
     });
@@ -887,8 +913,19 @@
         document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
         pill.classList.add("active");
         state.filter = pill.getAttribute("data-filter");
+        state.displayLimit = PAGE_SIZE;
         renderGmailTab();
       });
+    });
+
+    $("btnLoadMore").addEventListener("click", () => {
+      state.displayLimit += PAGE_SIZE;
+      renderGmailTab();
+    });
+
+    $("btnShowAll").addEventListener("click", () => {
+      state.displayLimit = Infinity;
+      renderGmailTab();
     });
 
     // Gmail card actions

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5.0.1" />
+  <link rel="stylesheet" href="css/style.css?v=5.0.2" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -167,6 +167,10 @@
       </div>
 
       <div class="cards-grid" id="cardsGrid"></div>
+      <div id="adminLoadMoreBar" class="hidden" style="display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" id="btnLoadMore">Hiển thị thêm (+60)</button>
+        <button type="button" class="btn btn-outline" id="btnShowAll">Hiển thị tất cả</button>
+      </div>
       <div class="empty-state hidden" id="emptyGmail">
         <div class="empty-icon">✉</div>
         <h3>Chưa có tài khoản Gmail nào khớp bộ lọc</h3>
@@ -613,7 +617,7 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=5.0.1"></script>
-  <script src="js/admin.js?v=5.0.1"></script>
+  <script src="js/store.js?v=5.0.2"></script>
+  <script src="js/admin.js?v=5.0.2"></script>
 </body>
 </html>
