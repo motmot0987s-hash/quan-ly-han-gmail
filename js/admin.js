@@ -222,9 +222,26 @@
       status: Store.computeStatus(acc, now),
     }));
 
-    const svcCounts = { all: all.length, gmail: 0, zoom: 0, office365: 0 };
-    all.forEach(({ svc }) => {
+    const svcCounts = {
+      all: all.length,
+      gmail: 0,
+      zoom: 0,
+      office365: 0,
+      o365_slots: 0,
+      o365_ctv: 0,
+      o365_fam: 0,
+    };
+    all.forEach(({ acc, svc }) => {
       svcCounts[svc] = (svcCounts[svc] || 0) + 1;
+      if (svc === "office365") {
+        if (acc.customerName === "Khách lẻ MS365") {
+          svcCounts.o365_slots += 1;
+        } else if (acc.customerName === "MS365 Family Chủ") {
+          svcCounts.o365_fam += 1;
+        } else {
+          svcCounts.o365_ctv += 1;
+        }
+      }
     });
     document.querySelectorAll("#adminServiceTabs [data-svc-count]").forEach((el) => {
       const k = el.getAttribute("data-svc-count");
@@ -232,7 +249,19 @@
     });
 
     const byCustomer = all.filter(({ acc, svc }) => {
-      if (state.serviceFilter !== "all" && svc !== state.serviceFilter) {
+      if (state.serviceFilter === "o365_slots") {
+        if (svc !== "office365" || acc.customerName !== "Khách lẻ MS365") return false;
+      } else if (state.serviceFilter === "o365_fam") {
+        if (svc !== "office365" || acc.customerName !== "MS365 Family Chủ") return false;
+      } else if (state.serviceFilter === "o365_ctv") {
+        if (
+          svc !== "office365" ||
+          acc.customerName === "Khách lẻ MS365" ||
+          acc.customerName === "MS365 Family Chủ"
+        ) {
+          return false;
+        }
+      } else if (state.serviceFilter !== "all" && svc !== state.serviceFilter) {
         return false;
       }
       if (state.tierFilter !== "all" && Store.getAccountTier(acc) !== state.tierFilter) {
@@ -675,10 +704,23 @@
     $("accountModalTitle").textContent = "Thêm tài khoản mới";
     $("btnSaveAccount").textContent = "Thêm tài khoản";
     $("fieldId").value = "";
-    $("fieldService").value = state.serviceFilter !== "all" ? state.serviceFilter : "gmail";
+    const mappedSvc =
+      state.serviceFilter && state.serviceFilter.startsWith("o365_")
+        ? "office365"
+        : state.serviceFilter !== "all"
+        ? state.serviceFilter
+        : "gmail";
+    $("fieldService").value = mappedSvc;
     $("fieldEmail").value = "";
     if ($("fieldAccountPassword")) $("fieldAccountPassword").value = "";
-    $("fieldCustomer").value = presetCustomerName || "";
+    const defaultBranch =
+      presetCustomerName ||
+      (state.serviceFilter === "o365_slots"
+        ? "Khách lẻ MS365"
+        : state.serviceFilter === "o365_fam"
+        ? "MS365 Family Chủ"
+        : "");
+    $("fieldCustomer").value = defaultBranch;
     $("fieldDays").value = "30";
     $("fieldTotalDays").value = "30";
     $("fieldOrderCode").value = "";

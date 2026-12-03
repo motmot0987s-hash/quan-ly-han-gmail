@@ -114,6 +114,9 @@
   function inferBuyTimestamp(buyStr, expiresAt, totalDays, timeObj, nowMs, rowOrder) {
     const dayMs = 86400000;
     const orderTieMs = (Number(rowOrder) || 0) * 100;
+    if (expiresAt > nowMs + 10 * 365 * dayMs) {
+      return { createdAt: 1 + orderTieMs, hasBuyDate: true };
+    }
     const parsed = parseDayMonthYear(buyStr, null);
 
     if (parsed) {
@@ -404,6 +407,9 @@
       }
       const famExpiresAt = toLocalTimestamp(famExpParsed, timeObj) || Date.now() + 365 * 86400000;
 
+      const hasExplicit2026 = explicitSlotYears.some((y) => y >= 2026);
+      const hasExplicit2025 = explicitSlotYears.includes(2025);
+
       const filledSlots = [];
       slotPairs.forEach(([dateIdx, emailIdx], slotPos) => {
         const slotEmail = cleanCell(r[emailIdx]);
@@ -413,32 +419,44 @@
 
         let joinParsed = parseDayMonthYear(joinRaw, null);
         let slotExpParsed;
+        let resolvedJoinStr = joinRaw;
         if (joinParsed) {
-          let joinYear = joinParsed.year;
-          if (!joinParsed.hasExplicitYear) {
-            if (famExpParsed.year >= 2027) {
-              joinYear = famExpParsed.year - 1;
-            } else if (famExpParsed.month >= 10 && joinParsed.month <= 3) {
-              joinYear = famExpParsed.year;
-            } else if (
-              !openStr &&
-              !expStr &&
-              renewParsed &&
-              renewParsed.year === 2026 &&
-              renewParsed.month === 12 &&
-              joinParsed.month === 12 &&
-              joinParsed.day <= 5
-            ) {
-              joinYear = 2026;
-            } else {
-              joinYear = famExpParsed.year - 1;
+          if (joinParsed.hasExplicitYear && joinParsed.year >= 2027) {
+            slotExpParsed = {
+              day: joinParsed.day,
+              month: joinParsed.month,
+              year: joinParsed.year,
+            };
+            resolvedJoinStr = `${joinParsed.day}/${joinParsed.month}/${joinParsed.year - 1}`;
+          } else {
+            let joinYear = joinParsed.year;
+            if (!joinParsed.hasExplicitYear) {
+              if (hasExplicit2026 && !hasExplicit2025) {
+                joinYear = 2026;
+              } else if (famExpParsed.year >= 2027) {
+                joinYear = famExpParsed.year - 1;
+              } else if (famExpParsed.month >= 10 && joinParsed.month <= 3) {
+                joinYear = famExpParsed.year;
+              } else if (
+                !openStr &&
+                !expStr &&
+                renewParsed &&
+                renewParsed.year === 2026 &&
+                renewParsed.month === 12 &&
+                joinParsed.month === 12 &&
+                joinParsed.day <= 5
+              ) {
+                joinYear = 2026;
+              } else {
+                joinYear = famExpParsed.year - 1;
+              }
             }
+            slotExpParsed = {
+              day: joinParsed.day,
+              month: joinParsed.month,
+              year: joinYear + 1,
+            };
           }
-          slotExpParsed = {
-            day: joinParsed.day,
-            month: joinParsed.month,
-            year: joinYear + 1,
-          };
         } else {
           slotExpParsed = famExpParsed;
         }
@@ -448,7 +466,7 @@
         const slotNum = slotPos + 1;
         const nowMs = Date.now();
         const slotBuyInfo = inferBuyTimestamp(
-          joinRaw,
+          resolvedJoinStr,
           slotExpiresAt,
           365,
           { hour: 0, minute: 0 },
