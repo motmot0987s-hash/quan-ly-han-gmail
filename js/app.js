@@ -207,7 +207,7 @@
     const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
-    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice, svc.key);
+    const priceInfo = Store.getCardDisplayPrice(acc);
     const noteText = acc.note ? escapeHtml(acc.note) : "Không có ghi chú thêm";
     const noteClass = acc.note ? "note-box readonly" : "note-box readonly is-empty";
 
@@ -252,8 +252,8 @@
             <span class="meta-val">${formatDateTime(acc.expiresAt)}</span>
           </div>
           <div class="meta-col meta-col-right">
-            <span class="card-micro-label">GIÁ GIA HẠN (30N)</span>
-            <span class="price-tag">${Store.formatVnd(price30)}</span>
+            <span class="card-micro-label">GIÁ GIA HẠN (${priceInfo.periodLabel})</span>
+            <span class="price-tag">${priceInfo.formatted}</span>
           </div>
         </div>
 
@@ -350,20 +350,23 @@
     const customer = Store.loadCustomers().find((c) => c.id === acc.customerId);
     const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
+    const defaultDays = Store.getDefaultPackageDays(acc);
+    const zoomFeatureHint = svc.key === "zoom" ? " · Zoom Pro 100 người, 30h (nâng chính chủ)" : "";
     $("reqAccountId").value = acc.id;
     $("reqEmailDisplay").textContent = `[${svc.badge}] ${acc.email}`;
     $("reqCurrentInfo").textContent =
-      `Khách hàng: ${acc.customerName || "Khách lẻ"} (${tier === "ctv" ? "CTV" : "Khách lẻ"}) · Hạn: ${formatDateTime(acc.expiresAt)}`;
-    $("reqDaysInput").value = "30";
+      `Khách hàng: ${acc.customerName || "Khách lẻ"} (${tier === "ctv" ? "CTV" : "Khách lẻ"}) · Hạn: ${formatDateTime(acc.expiresAt)}${zoomFeatureHint}`;
+    $("reqDaysInput").value = String(defaultDays);
     $("reqContact").value = customer && customer.contact ? customer.contact : "";
     $("reqNote").value = "";
 
     document.querySelectorAll("#quickReqDays .chip-btn").forEach((b) => {
       const d = Number(b.getAttribute("data-days"));
       const p = Store.computePriceForDays(tier, d, acc.customPrice, svc.key);
-      const dayLabel = d === 365 ? "1 năm" : `${d}n`;
+      const dayLabel =
+        d === 365 ? "1 năm" : d === 180 ? "6 tháng" : d === 90 ? "3 tháng" : d === 30 ? "1 tháng" : `${d}n`;
       b.textContent = `+${dayLabel} · ${Store.formatVnd(p)}`;
-      b.classList.toggle("active", d === 30);
+      b.classList.toggle("active", d === defaultDays);
     });
     updateRequestPricePreview();
     openModal("requestModal");

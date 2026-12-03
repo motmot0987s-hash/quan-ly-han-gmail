@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5.3.2" />
+  <link rel="stylesheet" href="css/style.css?v=5.4.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -258,7 +258,8 @@
           <div class="panel-card">
             <h3>Bảng Giá Phân Luồng (CTV &amp; Khách lẻ)</h3>
             <p class="hint-text" style="margin-bottom:10px;">
-              Chọn nhánh dịch vụ (<strong>Gmail / Zoom / Office 365</strong>) để cài bảng giá riêng cho <strong>CTV</strong> và <strong>Khách lẻ</strong>.
+              <strong>Zoom Pro (100 người · 30h · nâng chính chủ):</strong> Lẻ 60k/1T · 160k/3T · 320k/6T · 550k/1N | CTV 40k/1T nhân lên.<br/>
+              <strong>Office 365 (1 năm):</strong> Khách lẻ 149k/1N | CTV 90k/1N.
             </p>
             <div class="pricing-svc-tabs" id="pricingServiceTabs" role="tablist">
               <button type="button" class="pricing-svc-btn active" data-pricing-svc="gmail">Gmail</button>
@@ -291,9 +292,14 @@
                     <td><input type="number" id="priceRetail30" min="0" step="1000" required /></td>
                   </tr>
                   <tr>
-                    <td><strong>90 ngày</strong></td>
+                    <td><strong>3 tháng (90n)</strong></td>
                     <td><input type="number" id="priceCtv90" min="0" step="1000" required /></td>
                     <td><input type="number" id="priceRetail90" min="0" step="1000" required /></td>
+                  </tr>
+                  <tr>
+                    <td><strong>6 tháng (180n)</strong></td>
+                    <td><input type="number" id="priceCtv180" min="0" step="1000" required /></td>
+                    <td><input type="number" id="priceRetail180" min="0" step="1000" required /></td>
                   </tr>
                   <tr>
                     <td><strong>1 năm</strong></td>
@@ -446,8 +452,9 @@
             <div class="quick-days" id="quickAddDays">
               <button type="button" class="chip-btn" data-days="7">7 ngày</button>
               <button type="button" class="chip-btn" data-days="15">15 ngày</button>
-              <button type="button" class="chip-btn" data-days="30">30 ngày</button>
-              <button type="button" class="chip-btn" data-days="90">90 ngày</button>
+              <button type="button" class="chip-btn" data-days="30">1 tháng</button>
+              <button type="button" class="chip-btn" data-days="90">3 tháng</button>
+              <button type="button" class="chip-btn" data-days="180">6 tháng</button>
               <button type="button" class="chip-btn" data-days="365">1 năm</button>
             </div>
           </div>
@@ -512,10 +519,10 @@
           <div class="quick-days" id="quickRenewDays">
             <button type="button" class="chip-btn" data-days="7">+7 ngày</button>
             <button type="button" class="chip-btn" data-days="15">+15 ngày</button>
-            <button type="button" class="chip-btn active" data-days="30">+30 ngày</button>
-            <button type="button" class="chip-btn" data-days="60">+60 ngày</button>
-            <button type="button" class="chip-btn" data-days="90">+90 ngày</button>
-            <button type="button" class="chip-btn" data-days="365">+365 ngày</button>
+            <button type="button" class="chip-btn active" data-days="30">+1 tháng</button>
+            <button type="button" class="chip-btn" data-days="90">+3 tháng</button>
+            <button type="button" class="chip-btn" data-days="180">+6 tháng</button>
+            <button type="button" class="chip-btn" data-days="365">+1 năm</button>
           </div>
         </div>
 
@@ -692,8 +699,8 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=5.3.2"></script>
-  <script src="js/sheets-sync.js?v=5.3.2"></script>
-  <script src="js/admin.js?v=5.3.2"></script>
+  <script src="js/store.js?v=5.4.0"></script>
+  <script src="js/sheets-sync.js?v=5.4.0"></script>
+  <script src="js/admin.js?v=5.4.0"></script>
 </body>
 </html>

@@ -136,7 +136,7 @@
 
   function syncPricingInputs() {
     const p = Store.getPricingConfig(state.pricingService);
-    [7, 15, 30, 90, 365].forEach((d) => {
+    [7, 15, 30, 90, 180, 365].forEach((d) => {
       const ctvEl = $("priceCtv" + d);
       const retEl = $("priceRetail" + d);
       if (ctvEl) ctvEl.value = String(p.ctv[d]);
@@ -319,7 +319,7 @@
     const svc = Store.getServiceMeta(acc.service);
     const tier = Store.getAccountTier(acc);
     const tierText = tier === "ctv" ? "CTV" : "Khách lẻ";
-    const price30 = Store.computePriceForDays(tier, 30, acc.customPrice, svc.key);
+    const priceInfo = Store.getCardDisplayPrice(acc);
     const noteText = acc.note ? escapeHtml(acc.note) : "Chưa có ghi chú — bấm để thêm";
     const noteClass = acc.note ? "note-box" : "note-box is-empty";
     const passHtml = acc.accountPassword
@@ -375,8 +375,8 @@
             <span class="meta-val">${formatDateTime(acc.expiresAt)}</span>
           </div>
           <div class="meta-col meta-col-right">
-            <span class="card-micro-label">GIÁ (${tierText} / 30N)</span>
-            <span class="price-tag">${Store.formatVnd(price30)}</span>
+            <span class="card-micro-label">GIÁ (${tierText} / ${priceInfo.periodLabel})</span>
+            <span class="price-tag">${priceInfo.formatted}</span>
           </div>
         </div>
 
@@ -718,15 +718,16 @@
     const acc = Store.loadAccounts().find((a) => a.id === id);
     if (!acc) return;
 
+    const defaultDays = Store.getDefaultPackageDays(acc);
     $("renewId").value = acc.id;
     $("renewEmailDisplay").textContent = acc.email;
     $("renewCurrentExpiry").textContent =
       `Khách: ${acc.customerName || "Khách lẻ"} · Hạn hiện tại: ${formatDateTime(acc.expiresAt)}`;
-    $("renewDaysInput").value = "30";
+    $("renewDaysInput").value = String(defaultDays);
     $("renewMode").value = acc.expiresAt <= Date.now() ? "from_now" : "extend";
     $("renewOrderCode").value = "";
     $("renewNote").value = acc.note || "";
-    syncQuickDayChips("quickRenewDays", 30);
+    syncQuickDayChips("quickRenewDays", defaultDays);
     updateRenewPreview();
     openModal("renewModal");
   }
@@ -1411,7 +1412,7 @@
       e.preventDefault();
       const ctv = {};
       const retail = {};
-      [7, 15, 30, 90, 365].forEach((d) => {
+      [7, 15, 30, 90, 180, 365].forEach((d) => {
         ctv[d] = Number($("priceCtv" + d).value) || 0;
         retail[d] = Number($("priceRetail" + d).value) || 0;
       });

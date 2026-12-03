@@ -15,7 +15,7 @@
   const ADMIN_SESSION_KEY = "gmail_expiry_tracker_admin_session_v3";
   const CUSTOMER_SESSION_KEY = "gmail_expiry_tracker_customer_session_v3";
   const CONTACT_CONFIG_KEY = "gmail_expiry_tracker_contact_v3";
-  const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v6";
+  const PRICING_CONFIG_KEY = "gmail_expiry_tracker_pricing_v7";
   const SHEET_SYNC_CONFIG_KEY = "gmail_expiry_tracker_sheet_cfg_v1";
 
   const SERVICES = {
@@ -1186,20 +1186,24 @@
     return next;
   }
 
+  const PRICING_PERIODS = [7, 15, 30, 90, 180, 365];
+
   // CTV vs Retail Tier Pricing per Service Branch (gmail | zoom | office365)
+  // - Zoom Pro (100 người, tối đa 30h, nâng chính chủ): Lẻ 60k/1T · 160k/3T · 320k/6T · 550k/1N | CTV 40k/1T nhân lên
+  // - Office 365 (theo năm): Lẻ 149k/1N | CTV 90k/1N
   function getDefaultPricing() {
     return {
       gmail: {
-        ctv: { 7: 25000, 15: 45000, 30: 80000, 90: 220000, 365: 800000 },
-        retail: { 7: 35000, 15: 60000, 30: 100000, 90: 280000, 365: 1000000 },
+        ctv: { 7: 25000, 15: 45000, 30: 80000, 90: 220000, 180: 420000, 365: 800000 },
+        retail: { 7: 35000, 15: 60000, 30: 100000, 90: 280000, 180: 540000, 365: 1000000 },
       },
       zoom: {
-        ctv: { 7: 35000, 15: 65000, 30: 120000, 90: 330000, 365: 1200000 },
-        retail: { 7: 50000, 15: 90000, 30: 150000, 90: 420000, 365: 1500000 },
+        ctv: { 7: 15000, 15: 25000, 30: 40000, 90: 120000, 180: 240000, 365: 480000 },
+        retail: { 7: 20000, 15: 35000, 30: 60000, 90: 160000, 180: 320000, 365: 550000 },
       },
       office365: {
-        ctv: { 7: 20000, 15: 35000, 30: 60000, 90: 160000, 365: 550000 },
-        retail: { 7: 30000, 15: 50000, 30: 85000, 90: 230000, 365: 750000 },
+        ctv: { 7: 3000, 15: 6000, 30: 10000, 90: 30000, 180: 50000, 365: 90000 },
+        retail: { 7: 5000, 15: 10000, 30: 15000, 90: 45000, 180: 80000, 365: 149000 },
       },
     };
   }
@@ -1233,7 +1237,7 @@
     const defaults = getDefaultPricing()[svc];
     const cleanMap = (src, fb) => {
       const out = {};
-      [7, 15, 30, 90, 365].forEach((d) => {
+      PRICING_PERIODS.forEach((d) => {
         const val = Number(src && src[d]);
         out[d] = Number.isFinite(val) && val >= 0 ? Math.round(val) : fb[d];
       });
@@ -1246,7 +1250,10 @@
     localStorage.setItem(PRICING_CONFIG_KEY, JSON.stringify(all));
     pushHistory({
       action: `Cập nhật giá ${getServiceMeta(svc).label}`,
-      email: `CTV ${formatVnd(all[svc].ctv[30])}/30n | Lẻ ${formatVnd(all[svc].retail[30])}/30n`,
+      email:
+        svc === "office365"
+          ? `CTV ${formatVnd(all[svc].ctv[365])}/1N | Lẻ ${formatVnd(all[svc].retail[365])}/1N`
+          : `CTV ${formatVnd(all[svc].ctv[30])}/1T | Lẻ ${formatVnd(all[svc].retail[30])}/1T`,
       detail: `Đã lưu bảng giá ${getServiceMeta(svc).label} cho 2 luồng CTV & Khách lẻ`,
     });
     return all;
@@ -1266,14 +1273,54 @@
 
   function computePriceForDays(tier, days, customPrice30, serviceKey) {
     const d = Math.max(1, Number(days) || 30);
-    const svcPricing = getPricingConfig(serviceKey || "gmail");
+    const svc = normalizeServiceKey(serviceKey || "gmail");
+    const svcPricing = getPricingConfig(svc);
     const table = tier === "ctv" ? svcPricing.ctv : svcPricing.retail;
     if (Number.isFinite(Number(customPrice30)) && Number(customPrice30) > 0) {
       return Math.round(((d / 30) * Number(customPrice30)) / 1000) * 1000;
     }
     if (table[d] !== undefined) return Number(table[d]);
-    const base30 = Number(table[30]) || (tier === "ctv" ? 80000 : 100000);
+    if (svc === "office365") {
+      const baseYear = Number(table[365]) || (tier === "ctv" ? 90000 : 149000);
+      return Math.round(((d / 365) * baseYear) / 1000) * 1000;
+    }
+    const base30 = Number(table[30]) || (tier === "ctv" ? 40000 : 60000);
     return Math.round(((d / 30) * base30) / 1000) * 1000;
+  }
+
+  function getDefaultPackageDays(account) {
+    const svc = normalizeServiceKey(account && account.service);
+    if (svc === "office365") return 365;
+    if (svc === "zoom") {
+      const td = Number(account && account.totalDays) || 30;
+      if (td >= 360) return 365;
+      if (td >= 175) return 180;
+      if (td >= 85) return 90;
+      return 30;
+    }
+    return 30;
+  }
+
+  function getPackageShortLabel(days) {
+    if (days >= 360) return "1 NĂM";
+    if (days >= 175) return "6 THÁNG";
+    if (days >= 85) return "3 THÁNG";
+    if (days === 30) return "1 THÁNG";
+    return `${days}N`;
+  }
+
+  function getCardDisplayPrice(account) {
+    const svc = normalizeServiceKey(account && account.service);
+    const tier = getAccountTier(account);
+    const pkgDays = getDefaultPackageDays(account);
+    const amount = computePriceForDays(tier, pkgDays, account && account.customPrice, svc);
+    return {
+      amount,
+      formatted: formatVnd(amount),
+      pkgDays,
+      periodLabel: getPackageShortLabel(pkgDays),
+      tier,
+    };
   }
 
   function formatVnd(amount) {
@@ -1329,6 +1376,8 @@
     savePricingConfig,
     getAccountTier,
     computePriceForDays,
+    getDefaultPackageDays,
+    getCardDisplayPrice,
     formatVnd,
   };
 })(window);
