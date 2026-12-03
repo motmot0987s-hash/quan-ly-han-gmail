@@ -602,7 +602,7 @@
     return postToAppsScript(appsScriptUrl, { action: "ping" });
   }
 
-  async function pushAccountToGoogleSheet(account, actionType, appsScriptUrl) {
+  async function pushAccountToGoogleSheet(account, actionType, appsScriptUrl, extraOpts) {
     if (!account || !account.email) return null;
     const dates = formatSheetDatesFromMs(account.expiresAt, account.createdAt);
     const tier =
@@ -620,6 +620,11 @@
         ? "1 tháng"
         : `${account.totalDays || 30} ngày`;
 
+    const addedDays =
+      extraOpts && Number(extraOpts.addedDays) > 0
+        ? Math.round(Number(extraOpts.addedDays))
+        : 0;
+
     return postToAppsScript(appsScriptUrl, {
       action: actionType || "upsert",
       service: account.service || "gmail",
@@ -628,9 +633,10 @@
       customerName: account.customerName || "Khách lẻ",
       tier,
       totalDays: account.totalDays || 30,
+      addedDays,
       loai,
       orderCode: account.orderCode || "",
-      note: account.note || "",
+      note: (extraOpts && extraOpts.note) || account.note || "",
       expDateStr: dates.expDateStr,
       expShortStr: dates.expShortStr,
       timeStr: dates.timeStr,
@@ -639,7 +645,9 @@
     });
   }
 
-  const APPS_SCRIPT_CODE = `function jsonResponse(obj) {
+  const APPS_SCRIPT_CODE = `var NOTIFY_EMAIL = ""; // Tùy chọn: điền Gmail của bạn nếu muốn nhận mail mỗi lần gia hạn
+
+function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
@@ -647,6 +655,17 @@
 
 function normalizeEmail(val) {
   return String(val || "").trim().toLowerCase();
+}
+
+function getNowVnStr(ss) {
+  var tz = (ss && ss.getSpreadsheetTimeZone()) || "Asia/Ho_Chi_Minh";
+  return Utilities.formatDate(new Date(), tz, "dd/MM/yyyy HH:mm");
+}
+
+function highlightRenewedCells(ranges) {
+  for (var i = 0; i < ranges.length; i++) {
+    if (ranges[i]) ranges[i].setBackground("#d1fae5");
+  }
 }
 
 function findRowByColValue(sheet, col1Based, targetEmail, startRow) {
@@ -660,35 +679,64 @@ function findRowByColValue(sheet, col1Based, targetEmail, startRow) {
   return -1;
 }
 
-function upsertZoom(ss, payload) {
+function buildStatusStamp(payload, nowStr) {
+  if (payload.action === "renew") {
+    var d = payload.addedDays || payload.totalDays || 30;
+    return "Đã gia hạn +" + d + "n (" + nowStr + ")";
+  }
+  return "Cập nhật từ Web (" + nowStr + ")";
+}
+
+function upsertZoom(ss, payload, nowStr) {
   var sheet = ss.getSheetByName("Zoom pro") || ss.getSheets()[0];
   var rowIdx = findRowByColValue(sheet, 1, payload.email, 2);
   var loai = payload.loai || (payload.totalDays ? payload.totalDays + " ngày" : "1 tháng");
+  var stamp = buildStatusStamp(payload, nowStr);
+  var isRenew = payload.action === "renew";
   if (rowIdx > 0) {
     if (payload.password) sheet.getRange(rowIdx, 2).setValue(payload.password);
     if (payload.timeStr) sheet.getRange(rowIdx, 3).setValue(payload.timeStr);
     if (payload.renewDateStr) sheet.getRange(rowIdx, 5).setValue(payload.renewDateStr);
     if (payload.expDateStr) sheet.getRange(rowIdx, 6).setValue(payload.expDateStr);
     if (loai) sheet.getRange(rowIdx, 7).setValue(loai);
-    if (payload.note) sheet.getRange(rowIdx, 8).setValue(payload.note);
+    var noteCell = sheet.getRange(rowIdx, 8);
+    if (isRenew) {
+      var prevNote = String(noteCell.getValue() || "").trim();
+      var renewNoteText = payload.note ? payload.note + " (" + stamp + ")" : stamp;
+      noteCell.setValue(prevNote && prevNote.indexOf(renewNoteText) === -1 ? prevNote + " | " + renewNoteText : renewNoteText);
+    } else if (payload.note) {
+      noteCell.setValue(payload.note);
+    }
+    var statusCell = sheet.getRange(rowIdx, 9);
+    statusCell.setValue(stamp);
     if (payload.orderCode) sheet.getRange(rowIdx, 10).setValue(payload.orderCode);
-    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+    if (isRenew) highlightRenewedCells([sheet.getRange(rowIdx, 6), noteCell, statusCell]);
+    return { tab: sheet.getName(), mode: isRenew ? "renewed" : "updated", row: rowIdx };
   }
   sheet.appendRow([
     payload.email, payload.password || "", payload.timeStr || "",
     payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || "",
-    loai, payload.note || "", payload.action === "renew" ? "Gia hạn từ Web" : "Thêm từ Web", payload.orderCode || ""
+    loai, payload.note || "", stamp, payload.orderCode || ""
   ]);
-  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+  var newRow = sheet.getLastRow();
+  if (isRenew) highlightRenewedCells([sheet.getRange(newRow, 6), sheet.getRange(newRow, 9)]);
+  return { tab: sheet.getName(), mode: "appended", row: newRow };
 }
 
-function upsertMs365Ctv(ss, payload, fallbackBranchName) {
+function upsertMs365Ctv(ss, payload, nowStr, fallbackBranchName) {
   var sheet = ss.getSheetByName("MS365");
-  if (!sheet) return upsertGenericTab(ss, "MS365", payload);
-  var startRow = String(sheet.getRange(1, 2).getValue() || "").trim().toLowerCase() === "username" ? 2 : 3;
+  if (!sheet) return upsertGenericTab(ss, "MS365", payload, nowStr);
+  var col1 = String(sheet.getRange(1, 2).getValue() || "").trim().toLowerCase();
+  var headerRow = col1 === "username" ? 1 : 2;
+  var startRow = headerRow + 1;
   var rowIdx = findRowByColValue(sheet, 2, payload.email, startRow);
   var loai = payload.loai || (payload.totalDays >= 360 ? "1 năm" : (payload.totalDays || 30) + " ngày");
   var ctvName = payload.customerName || fallbackBranchName || "CTV";
+  var isRenew = payload.action === "renew";
+  var stamp = buildStatusStamp(payload, nowStr);
+  if (!String(sheet.getRange(headerRow, 11).getValue() || "").trim()) {
+    sheet.getRange(headerRow, 11).setValue("Nốt gia hạn");
+  }
   if (rowIdx > 0) {
     if (loai) sheet.getRange(rowIdx, 1).setValue(loai);
     if (payload.password) sheet.getRange(rowIdx, 3).setValue(payload.password);
@@ -696,19 +744,27 @@ function upsertMs365Ctv(ss, payload, fallbackBranchName) {
     if (payload.renewDateStr) sheet.getRange(rowIdx, 6).setValue(payload.renewDateStr);
     if (payload.expDateStr) sheet.getRange(rowIdx, 7).setValue(payload.expDateStr);
     if (ctvName) sheet.getRange(rowIdx, 10).setValue(ctvName);
-    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+    var noteCol = sheet.getRange(rowIdx, 11);
+    noteCol.setValue(stamp + (payload.note ? " · " + payload.note : ""));
+    if (isRenew) highlightRenewedCells([sheet.getRange(rowIdx, 7), noteCol]);
+    return { tab: sheet.getName(), mode: isRenew ? "renewed" : "updated", row: rowIdx };
   }
   sheet.appendRow([
     loai, payload.email, payload.password || "", payload.timeStr || "",
-    payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || "", "", "", ctvName
+    payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || "", "", "", ctvName,
+    stamp + (payload.note ? " · " + payload.note : "")
   ]);
-  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+  var newRow = sheet.getLastRow();
+  if (isRenew) highlightRenewedCells([sheet.getRange(newRow, 7), sheet.getRange(newRow, 11)]);
+  return { tab: sheet.getName(), mode: "appended", row: newRow };
 }
 
-function upsertMs365Retail(ss, payload) {
+function upsertMs365Retail(ss, payload, nowStr) {
   var sheet = ss.getSheetByName("Khách lẻ MS365");
-  if (!sheet) return upsertMs365Ctv(ss, payload, "Khách lẻ MS365");
+  if (!sheet) return upsertMs365Ctv(ss, payload, nowStr, "Khách lẻ MS365");
   var startRow = String(sheet.getRange(1, 2).getValue() || "").trim().toLowerCase() === "username" ? 2 : 3;
+  var isRenew = payload.action === "renew";
+  var stamp = buildStatusStamp(payload, nowStr);
   if (payload.customerName === "MS365 Family Chủ") {
     var hostRow = findRowByColValue(sheet, 2, payload.email, startRow);
     if (hostRow > 0) {
@@ -716,10 +772,18 @@ function upsertMs365Retail(ss, payload) {
       if (payload.timeStr) sheet.getRange(hostRow, 4).setValue(payload.timeStr);
       if (payload.renewDateStr) sheet.getRange(hostRow, 6).setValue(payload.renewDateStr);
       if (payload.expDateStr) sheet.getRange(hostRow, 7).setValue(payload.expDateStr);
-      return { tab: sheet.getName(), mode: "updated", row: hostRow };
+      var hostNoteCell = sheet.getRange(hostRow, 20);
+      var prevHostNote = String(hostNoteCell.getValue() || "").trim();
+      var hostStamp = stamp + " -> Hạn mới " + (payload.expDateStr || "") + (payload.note ? " (" + payload.note + ")" : "");
+      hostNoteCell.setValue(prevHostNote ? prevHostNote + " | " + hostStamp : hostStamp);
+      if (isRenew) highlightRenewedCells([sheet.getRange(hostRow, 7), hostNoteCell]);
+      return { tab: sheet.getName(), mode: isRenew ? "renewed" : "updated", row: hostRow };
     }
     sheet.appendRow(["", payload.email, payload.password || "", payload.timeStr || "", payload.buyDateStr || "", payload.renewDateStr || "", payload.expDateStr || ""]);
-    return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+    var newHostRow = sheet.getLastRow();
+    sheet.getRange(newHostRow, 20).setValue(stamp + (payload.note ? " · " + payload.note : ""));
+    if (isRenew) highlightRenewedCells([sheet.getRange(newHostRow, 7), sheet.getRange(newHostRow, 20)]);
+    return { tab: sheet.getName(), mode: "appended", row: newHostRow };
   }
   var lastRow = sheet.getLastRow();
   if (lastRow >= startRow) {
@@ -730,26 +794,29 @@ function upsertMs365Retail(ss, payload) {
       for (var c = 0; c < slotCols.length; c++) {
         if (normalizeEmail(grid[r][slotCols[c] - 1]) === target) {
           var sRow = startRow + r;
-          if (payload.action === "renew" && (payload.expShortStr || payload.expDateStr)) {
-            sheet.getRange(sRow, slotCols[c] - 1).setValue(payload.expShortStr || payload.expDateStr);
-          }
-          return { tab: sheet.getName(), mode: "updated_slot", row: sRow };
+          var noteCell = sheet.getRange(sRow, 20);
+          var prevNote = String(noteCell.getValue() || "").trim();
+          var slotTag = "K" + (c + 1) + " (" + payload.email + "): " + stamp + " -> Hạn mới " + (payload.expDateStr || "") + (payload.note ? " [" + payload.note + "]" : "");
+          noteCell.setValue(prevNote ? prevNote + " | " + slotTag : slotTag);
+          if (isRenew) highlightRenewedCells([sheet.getRange(sRow, slotCols[c] - 1), sheet.getRange(sRow, slotCols[c]), noteCell]);
+          return { tab: sheet.getName(), mode: isRenew ? "renewed_slot" : "updated_slot", row: sRow };
         }
       }
     }
   }
-  return upsertMs365Ctv(ss, payload, "Khách lẻ MS365");
+  return upsertMs365Ctv(ss, payload, nowStr, "Khách lẻ MS365");
 }
 
-function upsertGenericTab(ss, tabName, payload) {
+function upsertGenericTab(ss, tabName, payload, nowStr) {
   var sheet = ss.getSheetByName(tabName);
   if (!sheet) {
     sheet = ss.insertSheet(tabName);
-    sheet.appendRow(["Email / Tài khoản", "Mật khẩu", "Nhánh khách hàng", "Luồng", "Ngày hết hạn", "Giờ", "Chu kỳ (ngày)", "Mã đơn", "Ghi chú", "Cập nhật lúc"]);
+    sheet.appendRow(["Email / Tài khoản", "Mật khẩu", "Nhánh khách hàng", "Luồng", "Ngày hết hạn", "Giờ", "Chu kỳ (ngày)", "Mã đơn", "Ghi chú", "Cập nhật lúc", "Trạng thái gia hạn"]);
   }
   var rowIdx = findRowByColValue(sheet, 1, payload.email, 2);
-  var nowStr = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone() || "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm");
   var tierLabel = payload.tier === "ctv" ? "CTV" : "Khách lẻ";
+  var stamp = buildStatusStamp(payload, nowStr);
+  var isRenew = payload.action === "renew";
   if (rowIdx > 0) {
     if (payload.password) sheet.getRange(rowIdx, 2).setValue(payload.password);
     sheet.getRange(rowIdx, 3).setValue(payload.customerName || "Khách lẻ");
@@ -760,10 +827,43 @@ function upsertGenericTab(ss, tabName, payload) {
     sheet.getRange(rowIdx, 8).setValue(payload.orderCode || "");
     sheet.getRange(rowIdx, 9).setValue(payload.note || "");
     sheet.getRange(rowIdx, 10).setValue(nowStr);
-    return { tab: sheet.getName(), mode: "updated", row: rowIdx };
+    sheet.getRange(rowIdx, 11).setValue(stamp);
+    if (isRenew) highlightRenewedCells([sheet.getRange(rowIdx, 5), sheet.getRange(rowIdx, 11)]);
+    return { tab: sheet.getName(), mode: isRenew ? "renewed" : "updated", row: rowIdx };
   }
-  sheet.appendRow([payload.email, payload.password || "", payload.customerName || "Khách lẻ", tierLabel, payload.expDateStr || "", payload.timeStr || "", payload.totalDays || 30, payload.orderCode || "", payload.note || "", nowStr]);
-  return { tab: sheet.getName(), mode: "appended", row: sheet.getLastRow() };
+  sheet.appendRow([payload.email, payload.password || "", payload.customerName || "Khách lẻ", tierLabel, payload.expDateStr || "", payload.timeStr || "", payload.totalDays || 30, payload.orderCode || "", payload.note || "", nowStr, stamp]);
+  var newRow = sheet.getLastRow();
+  if (isRenew) highlightRenewedCells([sheet.getRange(newRow, 5), sheet.getRange(newRow, 11)]);
+  return { tab: sheet.getName(), mode: "appended", row: newRow };
+}
+
+function appendRenewalLog(ss, payload, result, nowStr) {
+  var logName = "Lịch sử Gia hạn";
+  var logSheet = ss.getSheetByName(logName);
+  if (!logSheet) {
+    logSheet = ss.insertSheet(logName, 0);
+    var header = logSheet.getRange(1, 1, 1, 9);
+    header.setValues([["Thời gian", "Hành động", "Dịch vụ", "Email / Tài khoản", "Nhánh / CTV", "Số ngày (+)", "Hạn mới", "Nốt / Ghi chú", "Tab gốc & Dòng"]]);
+    header.setFontWeight("bold").setBackground("#0f172a").setFontColor("#ffffff");
+    logSheet.setFrozenRows(1);
+  }
+  var isRenew = payload.action === "renew";
+  var actionLabel = isRenew ? "Gia hạn +" + (payload.addedDays || payload.totalDays || 30) + " ngày" : (result && result.mode === "appended" ? "Thêm tài khoản mới" : "Cập nhật từ Web");
+  var daysCol = isRenew ? "+" + (payload.addedDays || payload.totalDays || 30) + " ngày" : (payload.totalDays || 30) + " ngày";
+  logSheet.insertRowBefore(2);
+  var logRow = logSheet.getRange(2, 1, 1, 9);
+  logRow.setValues([[nowStr, actionLabel, String(payload.service || "gmail").toUpperCase(), payload.email, payload.customerName || "Khách lẻ", daysCol, (payload.expDateStr || "") + (payload.timeStr ? " " + payload.timeStr : ""), payload.note || "", result ? result.tab + " (dòng " + result.row + ")" : ""]]);
+  logRow.setBackground(isRenew ? "#ecfdf5" : "#ffffff").setFontWeight("normal").setFontColor("#0f172a");
+}
+
+function sendOptionalEmailAlert(payload, result, nowStr) {
+  if (!NOTIFY_EMAIL || payload.action !== "renew") return;
+  try {
+    var d = payload.addedDays || payload.totalDays || 30;
+    var subject = "[Gia hạn +" + d + "n] " + payload.email;
+    var body = "Hệ thống vừa ghi nhận GIA HẠN lúc " + nowStr + ":\\n- Email: " + payload.email + "\\n- Cộng thêm: +" + d + " ngày\\n- Hạn mới: " + (payload.expDateStr || "") + " " + (payload.timeStr || "") + "\\n- Ghi chú: " + (payload.note || "—") + "\\n- Tab: " + (result ? result.tab + " dòng " + result.row : "");
+    MailApp.sendEmail(NOTIFY_EMAIL, subject, body);
+  } catch (_) {}
 }
 
 function doGet() {
@@ -779,13 +879,16 @@ function doPost(e) {
       return jsonResponse({ ok: true, sheetName: ss.getName(), tabs: ss.getSheets().map(function (s) { return s.getName(); }) });
     }
     if (!payload.email) return jsonResponse({ ok: false, error: "Thiếu email/tài khoản." });
+    var nowStr = getNowVnStr(ss);
     var svc = String(payload.service || "gmail").toLowerCase();
     var result = svc === "zoom"
-      ? upsertZoom(ss, payload)
+      ? upsertZoom(ss, payload, nowStr)
       : svc === "office365"
-      ? ((payload.customerName === "MS365 Family Chủ" || payload.customerName === "Khách lẻ MS365") ? upsertMs365Retail(ss, payload) : upsertMs365Ctv(ss, payload))
-      : upsertGenericTab(ss, "Gmail", payload);
-    return jsonResponse({ ok: true, result: result });
+      ? ((payload.customerName === "MS365 Family Chủ" || payload.customerName === "Khách lẻ MS365") ? upsertMs365Retail(ss, payload, nowStr) : upsertMs365Ctv(ss, payload, nowStr))
+      : upsertGenericTab(ss, "Gmail", payload, nowStr);
+    appendRenewalLog(ss, payload, result, nowStr);
+    sendOptionalEmailAlert(payload, result, nowStr);
+    return jsonResponse({ ok: true, result: result, logTab: "Lịch sử Gia hạn" });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }

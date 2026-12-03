@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5.2.0" />
+  <link rel="stylesheet" href="css/style.css?v=5.3.0" />
 </head>
 <body>
   <!-- Admin Login Screen -->
@@ -543,8 +543,14 @@
 
         <div class="renew-preview" id="renewPreview">Hạn mới dự kiến: <strong>—</strong></div>
 
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 4px;cursor:pointer;">
+          <input type="checkbox" id="chkRenewCopyZalo" checked />
+          <span>Tự chép sẵn tin nhắn báo khách đã gia hạn (để dán Zalo)</span>
+        </label>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="renewModal">Đóng</button>
+          <button type="button" class="btn btn-zalo" id="btnRenewAndZalo">Gia hạn &amp; Nhắn Zalo</button>
           <button type="submit" class="btn btn-accent">Xác nhận gia hạn</button>
         </div>
       </form>
@@ -661,11 +667,13 @@
         <button type="button" class="modal-close" data-close="appsScriptGuideModal">&times;</button>
       </div>
       <div style="font-size:13.5px;line-height:1.55;margin-bottom:12px;">
-        <p style="margin-bottom:8px;">Để trang Admin tự động ghi <strong>Email + Mật khẩu + Ngày gia hạn</strong> vào Google Sheet mỗi khi bạn bấm Thêm/Sửa/Gia hạn:</p>
+        <p style="margin-bottom:8px;">Để trang Admin tự động ghi <strong>Email + Mật khẩu + Nốt gia hạn + tô màu xanh dòng + lưu thêm tab "Lịch sử Gia hạn"</strong> vào Google Sheet mỗi khi bạn bấm Thêm/Sửa/Gia hạn:</p>
         <ol style="padding-left:18px;margin:0 0 12px 0;">
           <li>Mở Google Sheet của bạn → menu <strong>Tiện ích mở rộng (Extensions)</strong> → <strong>Apps Script</strong>.</li>
-          <li>Bấm nút <strong>Chép mã Script</strong> bên dưới, xóa hết code cũ rồi dán đè vào và bấm <strong>Lưu (Ctrl+S)</strong>.</li>
-          <li>Bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới</strong> → chọn Loại: <strong>Ứng dụng web (Web app)</strong>:<br/>
+          <li>Bấm nút <strong>Chép mã Script</strong> bên dưới, xóa hết code cũ rồi dán đè vào và bấm <strong>Lưu (Ctrl+S)</strong>.<br/>
+            <em>(Mẹo: muốn nhận thêm email mỗi lần có gia hạn thì điền Gmail của bạn vào biến <code>NOTIFY_EMAIL</code> ở dòng đầu file Script).</em>
+          </li>
+          <li>Bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới</strong> (hoặc Quản lý các bản triển khai → Phiên bản mới) → chọn Loại: <strong>Ứng dụng web (Web app)</strong>:<br/>
             • Thực thi dưới dạng: <strong>Tôi (Me)</strong> · Quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong>.
           </li>
           <li>Cấp quyền, sao chép link Web App (<code>https://script.google.com/macros/s/.../exec</code>) dán vào ô <strong>Link Apps Script Web App</strong> ở tab Sao lưu.</li>
@@ -684,8 +692,8 @@
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="js/store.js?v=5.2.0"></script>
-  <script src="js/sheets-sync.js?v=5.2.0"></script>
-  <script src="js/admin.js?v=5.2.0"></script>
+  <script src="js/store.js?v=5.3.0"></script>
+  <script src="js/sheets-sync.js?v=5.3.0"></script>
+  <script src="js/admin.js?v=5.3.0"></script>
 </body>
 </html>

@@ -917,7 +917,7 @@
     }
   }
 
-  async function pushAccountToSheetIfEnabled(account, actionType) {
+  async function pushAccountToSheetIfEnabled(account, actionType, extraOpts) {
     if (!account || !window.SheetSync) return;
     const cfg = Store.getSheetSyncConfig();
     if (!cfg.appsScriptUrl || !cfg.autoPushToSheet) return;
@@ -925,12 +925,14 @@
       const res = await window.SheetSync.pushAccountToGoogleSheet(
         account,
         actionType,
-        cfg.appsScriptUrl
+        cfg.appsScriptUrl,
+        extraOpts
       );
       Store.saveSheetSyncConfig({ lastPushAt: Date.now() });
       renderBackupTab();
       const tabName = (res && res.result && res.result.tab) || "Google Sheet";
-      showToast(`Đã đẩy tự động lên tab "${tabName}"!`, "success");
+      const logSuffix = res && res.logTab ? ` & "${res.logTab}"` : "";
+      showToast(`Đã ghi ngược lên tab "${tabName}"${logSuffix}!`, "success");
     } catch (err) {
       showToast(
         "Đã lưu trên web nhưng chưa đẩy về Google Sheet: " +
@@ -938,6 +940,57 @@
         "error"
       );
     }
+  }
+
+  function buildRenewZaloMessage(acc, days) {
+    const svc = Store.getServiceMeta(acc.service);
+    return (
+      `Chào ${acc.customerName || "bạn"}, tài khoản ${svc.label} ${acc.email}` +
+      (acc.orderCode ? ` (đơn ${acc.orderCode})` : "") +
+      ` vừa được gia hạn thêm +${days} ngày. Hạn mới đến ${formatDateTime(acc.expiresAt)}. Cảm ơn bạn!`
+    );
+  }
+
+  function notifyRenewViaZalo(acc, days, shouldCopy, shouldOpenZalo) {
+    if (!acc) return;
+    const msg = buildRenewZaloMessage(acc, days);
+    if ((shouldCopy || shouldOpenZalo) && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+    }
+    if (!shouldOpenZalo) return;
+
+    const cust = Store.loadCustomers().find((c) => c.id === acc.customerId);
+    const custZalo = cust ? Store.normalizeZaloUrl(cust.contact) : "";
+    const targetUrl = custZalo || Store.getContactConfig().zaloUrl;
+    if (!targetUrl) {
+      showToast("Đã chép tin báo gia hạn! (Chưa có link Zalo để mở thẳng)", "success");
+      return;
+    }
+    showToast("Đã chép tin xác nhận gia hạn! Chỉ cần Dán (Ctrl+V) vào Zalo.", "success");
+    window.open(targetUrl, "_blank", "noopener");
+  }
+
+  function handleRenewSubmit(openZaloAfter) {
+    const id = $("renewId").value;
+    const days = Math.max(1, Number($("renewDaysInput").value) || 30);
+    const renewNote = $("renewNote").value.trim();
+    const updated = Store.renewAccount(id, {
+      days,
+      mode: $("renewMode").value,
+      orderCode: $("renewOrderCode").value.trim(),
+      note: renewNote,
+    });
+    closeModal("renewModal");
+    if (!updated) return;
+
+    renderAll();
+    const shouldCopy = $("chkRenewCopyZalo") ? $("chkRenewCopyZalo").checked : true;
+    showToast(
+      `Đã gia hạn +${days} ngày cho ${updated.email}!${shouldCopy ? " (Đã chép tin báo khách)" : ""}`,
+      "success"
+    );
+    notifyRenewViaZalo(updated, days, shouldCopy, openZaloAfter);
+    pushAccountToSheetIfEnabled(updated, "renew", { addedDays: days, note: renewNote });
   }
 
   function bindEvents() {
@@ -1157,7 +1210,12 @@
         if (res) {
           renderAll();
           showToast(`Đã duyệt & cộng +${res.request.requestedDays} ngày cho ${res.request.email}!`, "success");
-          if (res.account) pushAccountToSheetIfEnabled(res.account, "renew");
+          if (res.account) {
+            pushAccountToSheetIfEnabled(res.account, "renew", {
+              addedDays: res.request.requestedDays,
+              note: res.request.note || `Duyệt yêu cầu của ${res.request.customerName}`,
+            });
+          }
         }
       } else if (action === "reject") {
         Store.rejectRenewalRequest(id);
@@ -1247,21 +1305,15 @@
 
     $("renewForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const id = $("renewId").value;
-      const days = Math.max(1, Number($("renewDaysInput").value) || 30);
-      const updated = Store.renewAccount(id, {
-        days,
-        mode: $("renewMode").value,
-        orderCode: $("renewOrderCode").value.trim(),
-        note: $("renewNote").value.trim(),
-      });
-      closeModal("renewModal");
-      if (updated) {
-        renderAll();
-        showToast(`Đã gia hạn +${days} ngày cho ${updated.email}!`, "success");
-        pushAccountToSheetIfEnabled(updated, "renew");
-      }
+      handleRenewSubmit(false);
     });
+
+    if ($("btnRenewAndZalo")) {
+      $("btnRenewAndZalo").addEventListener("click", () => {
+        if (!$("renewForm").reportValidity()) return;
+        handleRenewSubmit(true);
+      });
+    }
 
     // Customer Branch Form
     $("customerForm").addEventListener("submit", (e) => {
