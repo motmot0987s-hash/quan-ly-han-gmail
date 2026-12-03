@@ -968,7 +968,16 @@
 
   function mergeSheetSyncData({ accounts, customers, stats, sheetUrl }) {
     ensureInitialized();
-    const manualAccounts = loadAccounts().filter(
+    const existingAll = loadAccounts();
+    const hadPreviousSync = existingAll.some((a) => String(a.id || "").startsWith("gs_"));
+    const prevGsByKey = new Map();
+    existingAll
+      .filter((a) => String(a.id || "").startsWith("gs_"))
+      .forEach((a) => {
+        prevGsByKey.set(`${normalizeServiceKey(a.service)}::${a.email.toLowerCase()}`, a);
+      });
+
+    const manualAccounts = existingAll.filter(
       (a) =>
         !a.isDemo &&
         !String(a.id || "").startsWith("demo_") &&
@@ -981,11 +990,26 @@
       (r) => !r.isDemo && !String(r.id || "").startsWith("req_demo_")
     );
 
-    const syncedAccounts = (Array.isArray(accounts) ? accounts : []).map((a) => ({
-      ...a,
-      service: normalizeServiceKey(a.service),
-      isDemo: false,
-    }));
+    const nowMs = Date.now();
+    const syncedAccounts = (Array.isArray(accounts) ? accounts : []).map((a, idx) => {
+      const svc = normalizeServiceKey(a.service);
+      const key = `${svc}::${String(a.email || "").toLowerCase()}`;
+      const prev = prevGsByKey.get(key);
+      let createdAt = Number(a.createdAt) || nowMs;
+      if (!a.hasBuyDate) {
+        if (prev && prev.hasBuyDate !== undefined && prev.createdAt) {
+          createdAt = prev.createdAt;
+        } else if (hadPreviousSync && !prev) {
+          createdAt = nowMs + idx;
+        }
+      }
+      return {
+        ...a,
+        service: svc,
+        createdAt,
+        isDemo: false,
+      };
+    });
     const syncedCustomers = (Array.isArray(customers) ? customers : []).map((c) => ({
       ...c,
       tier: c.tier === "ctv" ? "ctv" : "retail",

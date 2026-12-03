@@ -111,6 +111,43 @@
     return new Date(dmy.year, dmy.month - 1, dmy.day, h, min, 0, 0).getTime();
   }
 
+  function inferBuyTimestamp(buyStr, expiresAt, totalDays, timeObj, nowMs, rowOrder) {
+    const dayMs = 86400000;
+    const orderTieMs = (Number(rowOrder) || 0) * 100;
+    const parsed = parseDayMonthYear(buyStr, null);
+
+    if (parsed) {
+      if (parsed.hasExplicitYear) {
+        let cand = toLocalTimestamp(parsed, timeObj);
+        if (cand && cand > nowMs + 12 * 3600000 && parsed.year > 2024) {
+          cand = toLocalTimestamp({ ...parsed, year: parsed.year - 1 }, timeObj);
+        }
+        if (cand) return { createdAt: Math.min(nowMs, cand) + orderTieMs, hasBuyDate: true };
+      } else {
+        const expDate = new Date(expiresAt);
+        const expYear = expDate.getFullYear();
+        const targetMs = expiresAt - Math.max(1, totalDays || 30) * dayMs;
+        let bestTs = null;
+        let bestDist = Infinity;
+
+        [expYear - 1, expYear, expYear + 1].forEach((yr) => {
+          const ts = toLocalTimestamp({ day: parsed.day, month: parsed.month, year: yr }, timeObj);
+          if (!ts || ts > nowMs + 12 * 3600000) return;
+          const dist = Math.abs(ts - targetMs);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestTs = ts;
+          }
+        });
+
+        if (bestTs) return { createdAt: Math.min(nowMs, bestTs) + orderTieMs, hasBuyDate: true };
+      }
+    }
+
+    const est = Math.min(nowMs - 60000, expiresAt - Math.max(1, totalDays || 30) * dayMs);
+    return { createdAt: Math.max(0, est) + orderTieMs, hasBuyDate: false };
+  }
+
   function inferTotalDays(loaiRaw, defaultDays) {
     const s = cleanCell(loaiRaw).toLowerCase();
     if (/1\s*n[aă]m/.test(s)) return 365;
@@ -178,6 +215,9 @@
       if (buyStr) internalParts.push(`Ngày mua: ${buyStr}`);
       if (portalId) internalParts.push(`Portal ID: ${portalId}`);
 
+      const nowMs = Date.now();
+      const buyInfo = inferBuyTimestamp(buyStr, expiresAt, totalDays, timeObj, nowMs, i);
+
       accounts.push({
         id: `gs_zoom_${accounts.length + 1}_${slugKey(email)}`,
         service: "zoom",
@@ -191,7 +231,8 @@
         customPrice: 0,
         note: noteParts.join(" · "),
         internalNote: internalParts.join(" | "),
-        createdAt: Date.now(),
+        createdAt: buyInfo.createdAt,
+        hasBuyDate: buyInfo.hasBuyDate,
         isDemo: false,
       });
     }
@@ -270,6 +311,8 @@
       if (passTm) internalParts.push(`Pass TM: ${passTm}`);
       if (buyStr) internalParts.push(`Ngày mua: ${buyStr}`);
 
+      const buyInfo = inferBuyTimestamp(buyStr, expiresAt, totalDays, timeObj, Date.now(), i);
+
       accounts.push({
         id: `gs_o365ctv_${accounts.length + 1}_${slugKey(email)}`,
         service: "office365",
@@ -283,7 +326,8 @@
         customPrice: 0,
         note: noteParts.join(" · "),
         internalNote: internalParts.join(" | "),
-        createdAt: Date.now(),
+        createdAt: buyInfo.createdAt,
+        hasBuyDate: buyInfo.hasBuyDate,
         isDemo: false,
       });
     }
@@ -402,6 +446,15 @@
         const slotExpiresAt =
           toLocalTimestamp(slotExpParsed, { hour: 0, minute: 0 }) || famExpiresAt;
         const slotNum = slotPos + 1;
+        const nowMs = Date.now();
+        const slotBuyInfo = inferBuyTimestamp(
+          joinRaw,
+          slotExpiresAt,
+          365,
+          { hour: 0, minute: 0 },
+          nowMs,
+          i * 10 + slotNum
+        );
 
         slotAccounts.push({
           id: `gs_o365slot_${famIndex}_k${slotNum}_${slugKey(slotEmail)}`,
@@ -424,7 +477,8 @@
           ]
             .filter(Boolean)
             .join(" | "),
-          createdAt: Date.now(),
+          createdAt: slotBuyInfo.createdAt,
+          hasBuyDate: slotBuyInfo.hasBuyDate,
           isDemo: false,
         });
       });
@@ -433,6 +487,8 @@
       if (renewStr) hostNoteParts.push(`Vào gia hạn: ${renewStr}${timeStr ? ` (${timeStr})` : ""}`);
       if (sheetNote) hostNoteParts.push(sheetNote);
       if (filledSlots.length > 0) hostNoteParts.push(filledSlots.join("; "));
+
+      const hostBuyInfo = inferBuyTimestamp(openStr, famExpiresAt, 365, timeObj, Date.now(), i * 10);
 
       hostAccounts.push({
         id: `gs_o365fam_${famIndex}_${slugKey(famEmail)}`,
@@ -454,7 +510,8 @@
         ]
           .filter(Boolean)
           .join(" | "),
-        createdAt: Date.now(),
+        createdAt: hostBuyInfo.createdAt,
+        hasBuyDate: hostBuyInfo.hasBuyDate,
         isDemo: false,
       });
     }

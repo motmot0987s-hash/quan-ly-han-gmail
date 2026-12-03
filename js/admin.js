@@ -61,6 +61,12 @@
     return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
   }
 
+  function formatDateOnly(ms) {
+    if (!Number.isFinite(Number(ms)) || Number(ms) <= 0) return "—";
+    const d = new Date(Number(ms));
+    return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+  }
+
   function toDatetimeLocalValue(ms) {
     const d = new Date(ms);
     return (
@@ -261,7 +267,11 @@
     });
 
     filtered.sort((a, b) => {
-      if (state.sort === "newest") return (b.acc.createdAt || 0) - (a.acc.createdAt || 0);
+      if (state.sort === "newest") {
+        const diff = (b.acc.createdAt || 0) - (a.acc.createdAt || 0);
+        if (diff !== 0) return diff;
+        return b.acc.expiresAt - a.acc.expiresAt;
+      }
       return a.acc.expiresAt - b.acc.expiresAt;
     });
 
@@ -279,9 +289,11 @@
 
     const visibleItems = filtered.slice(0, state.displayLimit);
     const remaining = filtered.length - visibleItems.length;
+    const sortHint =
+      state.sort === "newest" ? "mới thêm / ngày mua gần nhất trước" : "ưu tiên sắp hết hạn trước";
     $("visibleCount").textContent = remaining > 0
-      ? `Hiển thị ${visibleItems.length} / ${filtered.length} tài khoản (ưu tiên sắp hết hạn trước)`
-      : `${filtered.length} tài khoản đang hiển thị`;
+      ? `Hiển thị ${visibleItems.length} / ${filtered.length} tài khoản (${sortHint})`
+      : `${filtered.length} tài khoản đang hiển thị (${sortHint})`;
 
     empty.classList.add("hidden");
     grid.innerHTML = visibleItems.map(({ acc, status }) => buildAdminCardHtml(acc, status)).join("");
@@ -371,6 +383,9 @@
         <div class="meta-row" style="border-top:none;padding-top:0;margin-bottom:8px;">
           <div class="meta-col">
             <span class="card-micro-label">MÃ ĐƠN: ${orderDisplay}</span>
+          </div>
+          <div class="meta-col meta-col-right">
+            <span class="card-micro-label">THÊM/MUA: ${formatDateOnly(acc.createdAt)}</span>
           </div>
         </div>
 
