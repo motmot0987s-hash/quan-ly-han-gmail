@@ -217,8 +217,7 @@
         </div>
 
         <div class="email-row">
-          <span class="email-text" data-action="copy" data-email="${escapeHtml(acc.email)}" title="${escapeHtml(acc.email)}">${escapeHtml(acc.email)}</span>
-          <button type="button" class="copy-pill" data-action="copy" data-email="${escapeHtml(acc.email)}">Copy</button>
+          <span class="email-text" data-action="copy" data-email="${escapeHtml(acc.email)}" title="Bấm để sao chép: ${escapeHtml(acc.email)}">${escapeHtml(acc.email)}</span>
         </div>
 
         <div class="countdown-row">

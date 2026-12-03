@@ -614,6 +614,8 @@ body {
 }
 
 .email-text {
+  flex: 1;
+  min-width: 0;
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text);
@@ -621,6 +623,14 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.email-text:hover {
+  opacity: 0.82;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
 }
 
 .account-card.status-urgent .email-text,
