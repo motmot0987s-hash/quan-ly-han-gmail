@@ -1947,10 +1947,23 @@ body {
   color: #fff;
 }
 
-.service-tab-btn.active[data-service="office365"] {
+.service-tab-btn.active[data-service="office365"],
+.service-tab-btn.active[data-service="o365_slots"],
+.service-tab-btn.active[data-service="o365_ctv"],
+.service-tab-btn.active[data-service="o365_fam"] {
   background: #d83b01;
   border-color: #d83b01;
   color: #fff;
+}
+
+.service-tab-btn.active[data-service="o365_ctv"] {
+  background: #0284c7;
+  border-color: #0284c7;
+}
+
+.service-tab-btn.active[data-service="o365_fam"] {
+  background: #475569;
+  border-color: #475569;
 }
 
 .service-tab-btn.active .tab-badge {
